@@ -1,0 +1,19 @@
+# Your private workspace. Never commit it.
+/me/
+bin/
+obj/
+/artifacts/*
+!/artifacts/nupkg/
+/artifacts/nupkg/*
+!/artifacts/nupkg/.gitkeep
+.vs/
+*.user
+TestResults/
+.idea/
+.vscode/*
+.DS_Store
+# Agent local settings
+.claude/settings.local.json
+CLAUDE.local.md
+# Pipeline artifacts (spec, changes, review) stay local
+/.pipeline/

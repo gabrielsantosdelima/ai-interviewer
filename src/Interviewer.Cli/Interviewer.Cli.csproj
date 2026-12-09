@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>interviewer</AssemblyName>
+    <RootNamespace>Interviewer.Cli</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>interviewer</ToolCommandName>
+    <PackageId>AiInterviewer.Cli</PackageId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Interviewer.Core\Interviewer.Core.csproj" />
+    <InternalsVisibleTo Include="Interviewer.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="Interviewer.Tests" />
+    <PackageReference Include="PdfPig" />
+  </ItemGroup>
+</Project>
