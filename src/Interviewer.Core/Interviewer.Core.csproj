@@ -2,5 +2,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Interviewer.Tests" />
     <PackageReference Include="PdfPig" />
+    <EmbeddedResource Include="Scaffold\**" LogicalName="scaffold/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
