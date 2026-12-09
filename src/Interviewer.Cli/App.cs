@@ -43,7 +43,7 @@ public static class App
         {
             return ExitCodes.Interrupted;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex)
         {
             ctx.Err.WriteLine($"error: {ex.Message}");
             return ExitCodes.Error;

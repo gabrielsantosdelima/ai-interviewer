@@ -21,6 +21,9 @@ public class TextNormalizerTests
     [InlineData("“quoted”", "\"quoted\"")]
     [InlineData("a–b—c−d", "a-b-c-d")]
     [InlineData("wait…", "wait...")]
+    [InlineData("‚a‚", "'a'")]
+    [InlineData("„a”", "\"a\"")]
+    [InlineData("a″", "a''")] // NFKC decomposes ″ into two ′ before the quote mapping runs
     public void ForMatch_normalizes_typographic_characters(string input, string expected) =>
         Assert.Equal(expected, TextNormalizer.ForMatch(input));
 

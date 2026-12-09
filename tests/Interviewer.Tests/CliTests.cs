@@ -160,8 +160,8 @@ public class CliTests
         using var ws = new TempWorkspace();
         var r = CliRunner.Run(ws, "doctor");
         Assert.Equal(1, r.Exit);
-        Assert.Contains("fix  CV not imported", r.Out, StringComparison.Ordinal);
-        Assert.Contains("ok   config.json valid", r.Out, StringComparison.Ordinal);
+        Assert.Contains("fix CV not imported", r.Out, StringComparison.Ordinal);
+        Assert.Contains("ok  config.json valid", r.Out, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -170,7 +170,7 @@ public class CliTests
         using var ws = new TempWorkspace(init: false);
         var r = CliRunner.Run(ws, "doctor");
         Assert.Equal(1, r.Exit);
-        Assert.Contains("fix  workspace not found", r.Out, StringComparison.Ordinal);
+        Assert.Contains("fix workspace not found", r.Out, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -202,7 +202,30 @@ public class CliTests
         using var ws = new TempWorkspace();
         File.WriteAllText(ws.Paths.CvText, string.Join(' ', Enumerable.Repeat("experience", 40)));
         var r = CliRunner.Run(ws, "doctor");
-        Assert.Contains("ok   CV imported", r.Out, StringComparison.Ordinal);
+        Assert.Contains("ok  CV imported", r.Out, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Doctor_with_empty_meta_prints_no_empty_parens()
+    {
+        using var ws = new TempWorkspace();
+        File.WriteAllText(ws.Paths.CvText, string.Join(' ', Enumerable.Repeat("experience", 40)));
+        File.WriteAllText(ws.Paths.CvMeta, "{}");
+        var r = CliRunner.Run(ws, "doctor");
+        Assert.Contains("ok  CV imported", r.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("()", r.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("CV imported:", r.Out, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Doctor_json_keeps_accents_unescaped()
+    {
+        using var ws = new TempWorkspace();
+        File.WriteAllText(ws.Paths.CvText, string.Join(' ', Enumerable.Repeat("experience", 40)));
+        File.WriteAllText(ws.Paths.CvMeta, """{ "sourceName": "currículo-João.pdf" }""");
+        var r = CliRunner.Run(ws, "doctor", "--json");
+        Assert.Contains("currículo-João.pdf", r.Out, StringComparison.Ordinal);
+        Assert.DoesNotContain("\\u00", r.Out, StringComparison.Ordinal);
     }
 
     [Fact]

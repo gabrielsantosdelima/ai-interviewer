@@ -65,11 +65,11 @@ public static class WorkspaceCommands
             {
                 if (check.Ok)
                 {
-                    o.Ok($"ok   {check.Message}");
+                    o.Ok($"ok  {check.Message}");
                 }
                 else
                 {
-                    o.Bad($"fix  {check.Message}" + (check.Fix is null ? string.Empty : $" -> {check.Fix}"));
+                    o.Bad($"fix {check.Message}" + (check.Fix is null ? string.Empty : $" -> {check.Fix}"));
                 }
             }
         }
@@ -121,7 +121,18 @@ public static class WorkspaceCommands
             var root = doc.RootElement;
             var name = root.TryGetProperty("sourceName", out var n) ? n.GetString() : null;
             var at = root.TryGetProperty("importedAt", out var t) ? t.GetString() : null;
-            detail = $": {name} ({at})";
+            var parts = new List<string>();
+            if (!string.IsNullOrEmpty(name))
+            {
+                parts.Add(name);
+            }
+
+            if (!string.IsNullOrEmpty(at))
+            {
+                parts.Add(parts.Count == 0 ? at : $"({at})");
+            }
+
+            detail = parts.Count == 0 ? string.Empty : ": " + string.Join(' ', parts);
         }
         catch (Exception ex) when (ex is IOException or JsonException or InvalidOperationException)
         {
