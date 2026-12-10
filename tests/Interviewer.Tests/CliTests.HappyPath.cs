@@ -226,6 +226,18 @@ public partial class CliTests
     }
 
     [Fact]
+    public void History_without_a_config_file_falls_back_to_english()
+    {
+        using var flow = new Flow();
+        File.Delete(flow.Ws.Paths.ConfigFile);
+
+        var r = flow.Run(null, "history", "--print");
+
+        Assert.Equal(ExitCodes.Ok, r.Exit);
+        Assert.Contains("No attempts yet.", r.Out, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void History_without_attempts_writes_an_empty_page()
     {
         using var flow = new Flow();

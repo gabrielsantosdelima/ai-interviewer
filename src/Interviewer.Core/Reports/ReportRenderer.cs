@@ -42,28 +42,33 @@ public static class ReportRenderer
 
         var pitch = data.Pitch is null ? null : ScoreCalculator.Compute(data.Pitch, data.Rubric.Pitch);
         var interview = data.Interview is null ? null : ScoreCalculator.Compute(data.Interview, data.Rubric.Interview);
-        if (pitch is not null && interview is not null)
+
+        // Totals come from the stored session scores (one source of truth with progress and history);
+        // the per-criterion detail comes from the evaluation files.
+        var pitchTotal = pitch is null ? (int?)null : session.Scores.Pitch ?? pitch.Total;
+        var interviewTotal = interview is null ? (int?)null : session.Scores.Interview ?? interview.Total;
+        if (pitchTotal is { } pt && interviewTotal is { } it)
         {
             var w = session.ScoreWeights;
-            var combined = ScoreCalculator.Combined(pitch.Total, interview.Total, w)!.Value;
+            var combined = session.Scores.Combined ?? ScoreCalculator.Combined(pt, it, w)!.Value;
             sb.Append("\n## ").Append(Strings.Get("overall", lang)).Append(" — ").Append(combined).Append("/100\n\n");
-            sb.Append(Strings.Get("pitch", lang).ToLowerInvariant()).Append(' ').Append(pitch.Total).Append(" × ").Append(w.Pitch).Append("% + ")
-                .Append(Strings.Get("interview_short", lang).ToLowerInvariant()).Append(' ').Append(interview.Total).Append(" × ").Append(w.Interview).Append("%\n");
+            sb.Append(Strings.Get("pitch", lang).ToLowerInvariant()).Append(' ').Append(pt).Append(" × ").Append(w.Pitch).Append("% + ")
+                .Append(Strings.Get("interview_short", lang).ToLowerInvariant()).Append(' ').Append(it).Append(" × ").Append(w.Interview).Append("%\n");
         }
 
-        if (data.Pitch is not null && pitch is not null)
+        if (data.Pitch is not null && pitch is not null && pitchTotal is { } ptotal)
         {
-            Phase(sb, data, data.Pitch, pitch, "pitch", data.Rubric.Pitch, lang);
+            Phase(sb, data, data.Pitch, pitch, ptotal, "pitch", data.Rubric.Pitch, lang);
         }
 
-        if (data.Interview is not null && interview is not null)
+        if (data.Interview is not null && interview is not null && interviewTotal is { } itotal)
         {
-            Phase(sb, data, data.Interview, interview, "interview", data.Rubric.Interview, lang);
+            Phase(sb, data, data.Interview, interview, itotal, "interview", data.Rubric.Interview, lang);
             TopicPlan(sb, data, lang);
             PerQuestion(sb, data, data.Interview, lang);
         }
 
-        Progress(sb, data, pitch?.Total, interview?.Total, lang);
+        Progress(sb, data, pitchTotal, interviewTotal, lang);
         Alerts(sb, data, lang);
         return sb.ToString();
     }
@@ -87,9 +92,9 @@ public static class ReportRenderer
         return string.Join(" · ", parts);
     }
 
-    private static void Phase(StringBuilder sb, ReportData data, PhaseEvaluation evaluation, ScoreBreakdown score, string key, RubricPhase rubric, string lang)
+    private static void Phase(StringBuilder sb, ReportData data, PhaseEvaluation evaluation, ScoreBreakdown score, int total, string key, RubricPhase rubric, string lang)
     {
-        sb.Append("\n## ").Append(Strings.Get(key, lang)).Append(" — ").Append(score.Total).Append("/100\n\n");
+        sb.Append("\n## ").Append(Strings.Get(key, lang)).Append(" — ").Append(total).Append("/100\n\n");
         sb.Append(Paragraph(evaluation.Summary)).Append('\n');
 
         var scored = evaluation.Criteria.ToDictionary(c => c.Id, StringComparer.Ordinal);
@@ -216,7 +221,7 @@ public static class ReportRenderer
             else
             {
                 sb.Append("\n\n");
-                foreach (var line in turn.Answer.Split('\n'))
+                foreach (var line in Lf(turn.Answer).Split('\n'))
                 {
                     sb.Append("> ").Append(line).Append('\n');
                 }
@@ -241,7 +246,7 @@ public static class ReportRenderer
             return;
         }
 
-        var combined = pitch is not null && interview is not null ? ScoreCalculator.Combined(pitch, interview, data.Session.ScoreWeights) : null;
+        var combined = data.Session.Scores.Combined ?? (pitch is not null && interview is not null ? ScoreCalculator.Combined(pitch, interview, data.Session.ScoreWeights) : null);
         sb.Append(Strings.Get("compared_with", lang)).Append(' ').Append(previous.Id).Append(":\n\n");
         var any = false;
         foreach (var (key, before, now) in new (string, int?, int?)[]
@@ -323,7 +328,10 @@ public static class ReportRenderer
     private static string Inline(string text) =>
         text.Replace("\r\n", " ", StringComparison.Ordinal).Replace('\n', ' ').Replace('\r', ' ').Trim();
 
-    private static string Paragraph(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+    private static string Paragraph(string text) => Lf(text).Trim();
+
+    /// <summary>CRLF and lone CR become LF.</summary>
+    private static string Lf(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 
     /// <summary>Table cell: pipes escaped, line breaks become spaces.</summary>
     private static string Cell(string text) => Inline(text).Replace("|", "\\|", StringComparison.Ordinal);

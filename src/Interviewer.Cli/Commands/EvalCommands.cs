@@ -59,8 +59,14 @@ public static class EvalCommands
     internal static int History(ParsedArgs a, CliContext c)
     {
         var paths = WorkspaceCommands.Paths(a, c);
-        var language = ConfigLoader.Load(paths).Language;
-        var data = new HistoryService(paths).Build();
+        var language = File.Exists(paths.ConfigFile) ? ConfigLoader.Load(paths).Language : "en";
+        var unreadable = new List<string>();
+        var data = new HistoryService(paths).Build(unreadable);
+        foreach (var problem in unreadable)
+        {
+            c.Err.WriteLine($"warning: skipped unreadable session: {problem}");
+        }
+
         var markdown = HistoryService.Render(data, language, c.Clock.LocalTimeZone);
         Interviewer.Core.Json.AtomicFile.WriteAllText(paths.HistoryFile, markdown);
         var o = new Output(c);

@@ -246,6 +246,32 @@ public sealed class ReportRendererTests : IDisposable
     }
 
     [Fact]
+    public void Multi_line_answers_with_crlf_or_cr_are_rendered_with_line_feeds_only()
+    {
+        var data = Full();
+        var turns = data.Turns.Select(t => t.Phase == TurnPhase.Interview && t.Answer is not null ? t with { Answer = "first\r\nsecond\rthird" } : t).ToList();
+
+        var md = ReportRenderer.Render(data with { Turns = turns });
+
+        Assert.DoesNotContain('\r', md);
+        Assert.Contains("> first\n> second\n> third\n", md, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Totals_come_from_the_stored_session_scores()
+    {
+        var data = Full();
+        var session = data.Session with { Scores = new SessionScores(71, 55, 61) };
+
+        var md = ReportRenderer.Render(data with { Session = session });
+
+        Assert.Contains("## Pitch — 71/100", md, StringComparison.Ordinal);
+        Assert.Contains("## Technical interview — 55/100", md, StringComparison.Ordinal);
+        Assert.Contains("## Overall — 61/100", md, StringComparison.Ordinal);
+        Assert.Contains("pitch 71 ×", md, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Rendering_is_deterministic_and_uses_only_line_feeds()
     {
         var data = Full();

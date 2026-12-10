@@ -95,6 +95,33 @@ public sealed class HistoryServiceTests : IDisposable
     }
 
     [Fact]
+    public void Session_with_a_corrupt_transcript_is_skipped_with_a_message()
+    {
+        var (s1, _, s3) = Build();
+        File.WriteAllText(_kit.Store.FilePath(s1.Id, SessionStore.TranscriptFileName), "{ not json");
+        var unreadable = new List<string>();
+
+        var data = new HistoryService(_kit.Ws.Paths).Build(unreadable);
+
+        Assert.Equal([s3.Id], data.Entries.Select(e => e.Id));
+        Assert.DoesNotContain(s1.Id, data.MinQuestions.Keys);
+        Assert.Single(unreadable);
+    }
+
+    [Fact]
+    public void Session_with_a_corrupt_evaluation_is_skipped_with_a_message()
+    {
+        var (s1, _, s3) = Build();
+        File.WriteAllText(_kit.Store.FilePath(s1.Id, SessionStore.EvaluationFileName(TurnPhase.Interview)), "{ not json");
+        var unreadable = new List<string>();
+
+        var data = new HistoryService(_kit.Ws.Paths).Build(unreadable);
+
+        Assert.Equal([s3.Id], data.Entries.Select(e => e.Id));
+        Assert.Single(unreadable);
+    }
+
+    [Fact]
     public void Previous_completed_is_the_last_done_session_before_the_current_one()
     {
         var (s1, s2, s3) = Build();

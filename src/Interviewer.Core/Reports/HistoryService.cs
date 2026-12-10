@@ -29,29 +29,39 @@ public sealed class HistoryService(WorkspacePaths paths)
 {
     private readonly SessionStore _store = new(paths);
 
-    /// <summary>All sessions except abandoned ones, ordered by creation time.</summary>
-    public HistoryData Build()
+    /// <summary>
+    /// All sessions except abandoned ones, ordered by creation time. A session with an unreadable session.json,
+    /// transcript or evaluation is skipped; its error message is added to <paramref name="unreadable"/> when given.
+    /// </summary>
+    public HistoryData Build(ICollection<string>? unreadable = null)
     {
         var rubric = RubricLoader.LoadEmbedded();
         var entries = new List<HistoryEntry>();
         var minimums = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var session in _store.List().Where(s => s.Phase != SessionPhase.Abandoned))
+        foreach (var session in _store.List(unreadable).Where(s => s.Phase != SessionPhase.Abandoned))
         {
-            var turns = _store.LoadTranscript(session.Id);
-            var end = session.CompletedAt ?? session.LastActivityAt;
-            var activeMinutes = Math.Round(BudgetCalculator.ActiveSeconds(session, session.CreatedAt, end) / 60.0, 1, MidpointRounding.AwayFromZero);
-            entries.Add(new HistoryEntry(
-                session.Id,
-                session.Label,
-                session.CreatedAt,
-                session.Phase,
-                session.Scores.Pitch,
-                session.Scores.Interview,
-                session.Scores.Combined,
-                turns.Count(t => t.Phase == TurnPhase.Interview),
-                activeMinutes,
-                WeakestCriterion(session, rubric)));
-            minimums[session.Id] = session.Budget.MinQuestions;
+            try
+            {
+                var turns = _store.LoadTranscript(session.Id);
+                var end = session.CompletedAt ?? session.LastActivityAt;
+                var activeMinutes = Math.Round(BudgetCalculator.ActiveSeconds(session, session.CreatedAt, end) / 60.0, 1, MidpointRounding.AwayFromZero);
+                entries.Add(new HistoryEntry(
+                    session.Id,
+                    session.Label,
+                    session.CreatedAt,
+                    session.Phase,
+                    session.Scores.Pitch,
+                    session.Scores.Interview,
+                    session.Scores.Combined,
+                    turns.Count(t => t.Phase == TurnPhase.Interview),
+                    activeMinutes,
+                    WeakestCriterion(session, rubric)));
+                minimums[session.Id] = session.Budget.MinQuestions;
+            }
+            catch (InterviewerException ex)
+            {
+                unreadable?.Add(ex.Message);
+            }
         }
 
         return new HistoryData(entries, minimums);
