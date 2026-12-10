@@ -36,3 +36,36 @@ jobs:
       - run: dotnet restore ai-interviewer.slnx
       - run: dotnet build ai-interviewer.slnx -c Release --no-restore
       - run: dotnet test ai-interviewer.slnx -c Release --no-build
+
+      - name: Smoke test the tool (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          bash scripts/install-tool.sh
+          export INTERVIEWER_HOME="$RUNNER_TEMP/me"
+          dotnet interviewer --version
+          dotnet interviewer init
+          printf 'Sam Carter - senior backend engineer. Eight years building payment services in C# and .NET, leading a team of five. Designed event-driven systems on Kafka, migrated a monolith to services, cut p95 latency by 40 percent and mentored four engineers. Skills: C#, .NET, SQL Server, Kafka, Docker, Kubernetes, Azure, CI/CD.\n' > "$RUNNER_TEMP/cv.md"
+          dotnet interviewer cv import "$RUNNER_TEMP/cv.md"
+          dotnet interviewer doctor
+          dotnet interviewer rubric show --json > /dev/null
+
+      - name: Smoke test the tool (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./scripts/install-tool.ps1
+          $env:INTERVIEWER_HOME = Join-Path $env:RUNNER_TEMP 'me'
+          dotnet interviewer --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet interviewer init
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $cv = 'Sam Carter - senior backend engineer. Eight years building payment services in C# and .NET, leading a team of five. Designed event-driven systems on Kafka, migrated a monolith to services, cut p95 latency by 40 percent and mentored four engineers. Skills: C#, .NET, SQL Server, Kafka, Docker, Kubernetes, Azure, CI/CD.'
+          $cvPath = Join-Path $env:RUNNER_TEMP 'cv.md'
+          Set-Content -Path $cvPath -Value $cv -Encoding utf8NoBOM
+          dotnet interviewer cv import $cvPath
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet interviewer doctor
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          dotnet interviewer rubric show --json | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit 1 }
