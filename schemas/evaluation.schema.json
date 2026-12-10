@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ai-interviewer phase evaluation",
+  "description": "me/sessions/<id>/evaluation.<phase>.draft.json, checked by `interviewer eval submit`. Structural contract only: the CLI also checks that sessionId, phase and rubricVersion match, that criteria are exactly the rubric's ids for the phase, that every quote occurs literally (after typographic normalization; \" ... \" elides) in the cited answer, cv.txt, jd.md or extras.md, that quotes have at least 15 meaningful characters, and that perQuestion has exactly one item per interview question (score 0 for skipped ones). Never send totals: the CLI computes every score.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "sessionId", "phase", "rubricVersion", "summary", "criteria", "strengths", "improvements"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "sessionId": { "type": "string", "pattern": "^[0-9]{8}-[0-9]{4}(-[a-z0-9-]{1,40})?$" },
+    "phase": { "enum": ["pitch", "interview"] },
+    "rubricVersion": { "type": "string", "minLength": 1 },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 800 },
+    "criteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "score", "justification", "evidence"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z_]+$" },
+          "score": { "type": "integer", "minimum": 0, "maximum": 10 },
+          "justification": { "type": "string", "minLength": 1, "maxLength": 600 },
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/$defs/evidence" },
+            "contains": { "type": "object", "properties": { "source": { "const": "answer" } } }
+          }
+        }
+      }
+    },
+    "inconsistencies": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["claim", "severity", "evidence", "clarifyingQuestion"],
+        "properties": {
+          "claim": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "severity": { "enum": ["low", "medium", "high"] },
+          "evidence": {
+            "type": "array",
+            "minItems": 2,
+            "items": { "$ref": "#/$defs/evidence" },
+            "contains": { "type": "object", "properties": { "source": { "const": "answer" } } }
+          },
+          "clarifyingQuestion": { "type": "string", "minLength": 1, "maxLength": 300 }
+        }
+      }
+    },
+    "strengths": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text", "evidence"],
+        "properties": {
+          "text": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "evidence": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/evidence" } }
+        }
+      }
+    },
+    "improvements": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["issue", "fix", "evidence"],
+        "properties": {
+          "issue": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "fix": { "type": "string", "minLength": 1, "maxLength": 600 },
+          "evidence": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/evidence" } }
+        }
+      }
+    },
+    "perQuestion": {
+      "description": "Interview only: exactly one item per interview turn (q1..qN). Absent or empty for the pitch.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["turnId", "score", "note", "betterAnswer"],
+        "properties": {
+          "turnId": { "type": "string", "pattern": "^q[0-9]+$" },
+          "score": { "type": "integer", "minimum": 0, "maximum": 10 },
+          "note": { "type": "string", "minLength": 1, "maxLength": 400 },
+          "betterAnswer": { "type": "string", "minLength": 1, "maxLength": 1200 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "quote"],
+      "properties": {
+        "source": { "enum": ["answer", "cv", "jd", "extras"] },
+        "turnId": { "type": ["string", "null"], "description": "Required (p1 or qN) when source is answer; null or absent otherwise." },
+        "quote": {
+          "type": "string",
+          "minLength": 15,
+          "maxLength": 500,
+          "description": "Literal text, at least 15 meaningful chars. \" ... \", \"...\" or \"[...]\" may elide parts of the same source: at most 3 elisions, each fragment at least 8 chars and made of whole words."
+        }
+      }
+    }
+  }
+}

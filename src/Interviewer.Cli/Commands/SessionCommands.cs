@@ -36,7 +36,7 @@ public static class SessionCommands
             SetExtras),
         new CommandSpec(
             "plan set",
-            "Validate and save the topic plan (file or '-' for stdin). Schema: schemas/plan.schema.json in the repo.",
+            "Validate and save the topic plan (file or '-' for stdin). Schema: `interviewer schema plan`.",
             [new PositionalSpec("id"), new PositionalSpec("file")],
             [Json],
             PlanSet),

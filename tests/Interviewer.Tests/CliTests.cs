@@ -202,6 +202,7 @@ public class CliTests
         using var ws = new TempWorkspace();
         File.WriteAllText(ws.Paths.CvText, string.Join(' ', Enumerable.Repeat("experience", 40)));
         var r = CliRunner.Run(ws, "doctor");
+        Assert.Equal(0, r.Exit);
         Assert.Contains("ok  CV imported", r.Out, StringComparison.Ordinal);
     }
 

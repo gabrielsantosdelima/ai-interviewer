@@ -1,0 +1,166 @@
+{
+  "version": "1",
+  "scale": { "min": 0, "max": 10 },
+  "pitch": {
+    "criteria": [
+      {
+        "id": "structure",
+        "name": { "pt-BR": "Estrutura e clareza", "en": "Structure and clarity" },
+        "weight": 10,
+        "description": "Logical arc: who they are now, relevant past highlights, what they want next. Easy to follow.",
+        "anchors": {
+          "0": "Rambling, no order",
+          "5": "Some order but jumps around or buries the key point",
+          "10": "Clear arc, each part leads to the next, ends with direction"
+        }
+      },
+      {
+        "id": "concision",
+        "name": { "pt-BR": "Objetividade", "en": "Concision" },
+        "weight": 10,
+        "description": "\"Briefly\", as asked: essentials without padding; fits a short spoken pitch (roughly 2–3 minutes).",
+        "anchors": {
+          "0": "Very long or one-liner",
+          "5": "Right size but with filler or repetition",
+          "10": "Tight, every sentence earns its place"
+        }
+      },
+      {
+        "id": "seniority",
+        "name": { "pt-BR": "Sinais de senioridade", "en": "Seniority signals" },
+        "weight": 20,
+        "description": "Ownership, scope, decisions and trade-offs, influence beyond own tasks, consistent with the level the CV implies.",
+        "anchors": {
+          "0": "Only lists tasks/tools",
+          "5": "Some ownership, little about decisions or scope",
+          "10": "Clear ownership, decisions with trade-offs, impact beyond self"
+        }
+      },
+      {
+        "id": "confidence",
+        "name": { "pt-BR": "Postura e confiança", "en": "Posture and confidence" },
+        "weight": 15,
+        "description": "Assertive first-person language, owns achievements without arrogance, little hedging or apologizing, professional tone.",
+        "anchors": {
+          "0": "Apologetic, vague, or arrogant",
+          "5": "Mostly assertive with hedges",
+          "10": "Calm, direct, owns results"
+        }
+      },
+      {
+        "id": "coverage",
+        "name": { "pt-BR": "Cobertura de tópicos", "en": "Topic coverage" },
+        "weight": 15,
+        "description": "Covers current role, main stacks, at least two relevant projects, impact, and what they are looking for.",
+        "anchors": {
+          "0": "Misses most",
+          "5": "Covers some, skips projects or direction",
+          "10": "Covers all with balance"
+        }
+      },
+      {
+        "id": "impact",
+        "name": { "pt-BR": "Evidência de impacto", "en": "Evidence of impact" },
+        "weight": 15,
+        "description": "Concrete outcomes: numbers, before/after, scale, users, money, time.",
+        "anchors": {
+          "0": "No outcomes",
+          "5": "Outcomes without specifics",
+          "10": "Specific, quantified outcomes"
+        }
+      },
+      {
+        "id": "cv_consistency",
+        "name": { "pt-BR": "Consistência com o CV", "en": "Consistency with the CV" },
+        "weight": 15,
+        "description": "Claims match the CV (titles, dates, stacks, scale, role in projects). Omitting CV items is not an inconsistency; inflating is.",
+        "anchors": {
+          "0": "Major contradiction(s)",
+          "5": "Minor stretches or ambiguities",
+          "10": "Fully consistent"
+        }
+      }
+    ]
+  },
+  "interview": {
+    "criteria": [
+      {
+        "id": "technical_correctness",
+        "name": { "pt-BR": "Correção técnica", "en": "Technical correctness" },
+        "weight": 25,
+        "description": "Answers are factually correct for the stacks in the JD.",
+        "anchors": {
+          "0": "Mostly wrong",
+          "5": "Mixed, some important errors",
+          "10": "Correct and precise"
+        }
+      },
+      {
+        "id": "depth",
+        "name": { "pt-BR": "Profundidade e trade-offs", "en": "Depth and trade-offs" },
+        "weight": 20,
+        "description": "Explains why and how, internals, edge cases, trade-offs and alternatives.",
+        "anchors": {
+          "0": "Surface definitions only",
+          "5": "Some why/how, few trade-offs",
+          "10": "Consistently deep with trade-offs"
+        }
+      },
+      {
+        "id": "problem_solving",
+        "name": { "pt-BR": "Resolução de problemas", "en": "Problem solving" },
+        "weight": 15,
+        "description": "On practical and challenge questions: clarifies assumptions, structures the approach, iterates, reaches a workable solution.",
+        "anchors": {
+          "0": "No approach",
+          "5": "Partial, unstructured",
+          "10": "Structured, assumptions stated, sound solution"
+        }
+      },
+      {
+        "id": "trap_handling",
+        "name": { "pt-BR": "Pegadinhas", "en": "Trap handling" },
+        "weight": 10,
+        "description": "Spots wrong premises and pushes back; says \"I don't know\" instead of bluffing.",
+        "anchors": {
+          "0": "Falls for traps, bluffs",
+          "5": "Catches some",
+          "10": "Catches traps, honest about limits"
+        }
+      },
+      {
+        "id": "communication",
+        "name": { "pt-BR": "Comunicação", "en": "Communication" },
+        "weight": 10,
+        "description": "Concise, structured, precise vocabulary.",
+        "anchors": {
+          "0": "Confusing",
+          "5": "Understandable but loose",
+          "10": "Crisp and precise"
+        }
+      },
+      {
+        "id": "seniority_fit",
+        "name": { "pt-BR": "Aderência à senioridade", "en": "Seniority fit" },
+        "weight": 10,
+        "description": "Level of answers matches the seniority the JD asks for.",
+        "anchors": {
+          "0": "Well below",
+          "5": "Slightly below",
+          "10": "At or above"
+        }
+      },
+      {
+        "id": "cv_consistency",
+        "name": { "pt-BR": "Consistência com CV e pitch", "en": "Consistency with CV and pitch" },
+        "weight": 10,
+        "description": "Experience claimed in the CV and pitch is demonstrated in answers.",
+        "anchors": {
+          "0": "Claims contradicted",
+          "5": "Partly demonstrated",
+          "10": "Fully demonstrated"
+        }
+      }
+    ]
+  }
+}

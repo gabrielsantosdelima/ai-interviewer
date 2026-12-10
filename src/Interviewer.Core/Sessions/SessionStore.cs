@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Interviewer.Core.Evaluation;
 using Interviewer.Core.Json;
 using Interviewer.Core.Workspace;
 
@@ -87,6 +88,19 @@ public sealed class SessionStore(WorkspacePaths paths)
 
     public void SavePlan(string id, InterviewPlan plan) =>
         AtomicFile.WriteAllText(FilePath(id, PlanFileName), JsonDefaults.Serialize(plan) + "\n");
+
+    /// <summary>evaluation.pitch.json or evaluation.interview.json (the validated evaluation written by `eval submit`).</summary>
+    public static string EvaluationFileName(TurnPhase phase) => $"evaluation.{WireNames.Of(phase)}.json";
+
+    /// <summary>The submitted evaluation of a phase, or null when none was submitted.</summary>
+    public PhaseEvaluation? LoadEvaluation(string id, TurnPhase phase)
+    {
+        var file = FilePath(id, EvaluationFileName(phase));
+        return File.Exists(file) ? Read<PhaseEvaluation>(file) : null;
+    }
+
+    public void SaveEvaluation(string id, PhaseEvaluation evaluation) =>
+        AtomicFile.WriteAllText(FilePath(id, EvaluationFileName(evaluation.Phase)), JsonDefaults.Serialize(evaluation) + "\n");
 
     /// <summary>A session document (cv.txt, jd.md, extras.md), or null when absent.</summary>
     public string? ReadDoc(string id, string fileName)
