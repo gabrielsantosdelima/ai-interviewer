@@ -22,7 +22,7 @@ public static class WorkspaceCommands
             Doctor),
     ];
 
-    private static WorkspacePaths Paths(ParsedArgs a, CliContext c) =>
+    internal static WorkspacePaths Paths(ParsedArgs a, CliContext c) =>
         new(WorkspaceLocator.ResolveHome(a.Home, c.GetEnv, c.CurrentDirectory));
 
     internal static int Init(ParsedArgs a, CliContext c)

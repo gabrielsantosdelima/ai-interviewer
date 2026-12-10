@@ -27,6 +27,7 @@ public static class JsonDefaults
             TypeInfoResolver = InterviewerJsonContext.Default,
         };
         options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower));
+        options.Converters.Add(new UtcTimestampConverter());
         options.MakeReadOnly();
         return options;
     }
