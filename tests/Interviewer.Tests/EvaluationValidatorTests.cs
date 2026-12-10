@@ -357,6 +357,95 @@ public sealed class EvaluationValidatorTests : IDisposable
     }
 
     [Fact]
+    public void Tiny_fragment_elision_is_rejected_with_the_other_issues()
+    {
+        var id = InterviewSession();
+        var json = EvalFixtures.Interview(id);
+        Ev0(json)["quote"] = "e ... a ... o ... de ... que ... um ... are ... the message";
+        json["summary"] = " ";
+
+        var issues = InterviewIssues(id, json);
+
+        AssertHas(issues, "criteria[0].evidence[0].quote: too many elisions (7, maximum 3)");
+        AssertHas(issues, "criteria[0].evidence[0].quote: quote fragment too short ('e', 'a', 'o', 'de', 'que', 'um', 'are'): each part between elisions needs at least 8 chars");
+        AssertHas(issues, "summary:");
+        Assert.DoesNotContain(issues, i => i.Contains("not found", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Mostly_elision_quote_is_rejected()
+    {
+        var id = InterviewSession();
+        var json = EvalFixtures.Interview(id);
+        Ev0(json)["quote"] = "Offsets are committed after ... so";
+
+        var issues = InterviewIssues(id, json);
+
+        Assert.Contains("criteria[0].evidence[0].quote: quote fragment too short ('so'): each part between elisions needs at least 8 chars", issues);
+        Assert.DoesNotContain(issues, i => i.Contains("too many elisions", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void More_than_three_elisions_are_rejected()
+    {
+        var id = InterviewSession();
+        var json = EvalFixtures.Interview(id);
+        Ev0(json)["quote"] = "Offsets are committed ... after processing ... a crash replays ... the message and ... consumers must";
+
+        var issues = InterviewIssues(id, json);
+
+        Assert.Contains(
+            "criteria[0].evidence[0].quote: too many elisions (4, maximum 3): quote a continuous passage or split it into separate evidence items",
+            issues);
+        Assert.DoesNotContain(issues, i => i.Contains("fragment too short", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Valid_multi_fragment_quote_is_accepted()
+    {
+        var id = InterviewSession();
+        var json = EvalFixtures.Interview(id);
+        Ev0(json)["quote"] = "Offsets are committed ... a crash replays ... consumers must be idempotent";
+
+        Assert.Empty(InterviewIssues(id, json));
+    }
+
+    [Theory]
+    [InlineData("ffsets are committed after processing")]
+    [InlineData("Offsets are committed ... must be idempot")]
+    public void Mid_word_fragment_is_rejected(string quote)
+    {
+        var id = InterviewSession();
+        var json = EvalFixtures.Interview(id);
+        Ev0(json)["quote"] = quote;
+
+        AssertHas(InterviewIssues(id, json), "criteria[0].evidence[0].quote: not found in q1: copy the candidate's words literally");
+    }
+
+    [Fact]
+    public void Out_of_order_fragments_are_rejected()
+    {
+        var id = InterviewSession();
+        var json = EvalFixtures.Interview(id);
+        Ev0(json)["quote"] = "consumers must be idempotent ... Offsets are committed";
+
+        AssertHas(InterviewIssues(id, json), "criteria[0].evidence[0].quote: not found in q1: copy the candidate's words literally");
+    }
+
+    [Fact]
+    public void Elision_across_two_answers_is_rejected()
+    {
+        var id = InterviewSession();
+        var json = EvalFixtures.Interview(id);
+        Ev0(json)["quote"] = "consumers must be idempotent ... Kafka only guarantees";
+
+        var issues = InterviewIssues(id, json);
+
+        AssertHas(issues, "criteria[0].evidence[0].quote: not found in q1: copy the candidate's words literally");
+        Assert.DoesNotContain(issues, i => i.Contains("found in q3", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Quote_over_500_chars_is_an_issue()
     {
         var id = PitchSession();

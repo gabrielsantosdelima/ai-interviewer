@@ -12,6 +12,11 @@ public static partial class RubricLoader
     public const string EmbeddedName = "rubric.v1.json";
     public const int WeightSum = 100;
 
+    /// <summary>The only supported score scale (spec 5.5 scores 0-10; spec 5.7 divides by 10).</summary>
+    public const int ScaleMin = 0;
+
+    public const int ScaleMax = 10;
+
     /// <summary>Score anchors every criterion must describe.</summary>
     public static IReadOnlyList<string> RequiredAnchors { get; } = ["0", "5", "10"];
 
@@ -67,9 +72,10 @@ public static partial class RubricLoader
         {
             issues.Add(new("scale", "is required ({ \"min\": 0, \"max\": 10 })"));
         }
-        else if (rubric.Scale.Min != 0 || rubric.Scale.Max <= rubric.Scale.Min)
+        else if (rubric.Scale.Min != ScaleMin || rubric.Scale.Max != ScaleMax)
         {
-            issues.Add(new("scale", $"must start at 0 and have max > min (got {rubric.Scale.Min}-{rubric.Scale.Max})"));
+            // Spec 5.5/5.7: scores are integers 0-10 and the total divides by 10, so the scale is fixed.
+            issues.Add(new("scale", $"must be {ScaleMin}-{ScaleMax} (got {rubric.Scale.Min}-{rubric.Scale.Max})"));
         }
 
         ValidatePhase(rubric.Pitch, "pitch", issues);

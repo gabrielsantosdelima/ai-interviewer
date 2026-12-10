@@ -453,23 +453,9 @@ public static class EvaluationValidator
                 haystackKey = DocKey(source.Value, at);
             }
 
-            if (quote is not null)
+            if (quote is not null && QuoteShapeIsValid(quote, at) && haystackKey is not null)
             {
-                var meaningful = QuoteMatcher.MeaningfulLength(quote);
-                if (meaningful < QuoteMatcher.MinMeaningfulChars)
-                {
-                    issues.Add(new(
-                        $"{at}.quote",
-                        $"too short ({meaningful} meaningful chars, minimum {QuoteMatcher.MinMeaningfulChars}): quote a full phrase"));
-                }
-                else if (quote.Trim().Length > MaxQuoteChars)
-                {
-                    issues.Add(new($"{at}.quote", $"too long ({quote.Trim().Length} > {MaxQuoteChars} chars): quote the key phrase only"));
-                }
-                else if (haystackKey is not null)
-                {
-                    CheckQuote(quote, source.Value, haystackKey, at);
-                }
+                CheckQuote(quote, source.Value, haystackKey, at);
             }
 
             return issues.Count == before && quote is not null
@@ -528,6 +514,48 @@ public static class EvaluationValidator
             }
 
             return "doc:" + file;
+        }
+
+        /// <summary>
+        /// Length and elision rules of a quote (spec 5.5 minimum and maximum, plus the elision limits of
+        /// <see cref="QuoteMatcher"/>); every failing rule is recorded. True when the quote may be matched.
+        /// </summary>
+        private bool QuoteShapeIsValid(string quote, string at)
+        {
+            var before = issues.Count;
+            var meaningful = QuoteMatcher.MeaningfulLength(quote);
+            if (meaningful < QuoteMatcher.MinMeaningfulChars)
+            {
+                issues.Add(new(
+                    $"{at}.quote",
+                    $"too short ({meaningful} meaningful chars, minimum {QuoteMatcher.MinMeaningfulChars}): quote a full phrase"));
+            }
+
+            var elisions = QuoteMatcher.ElisionCount(quote);
+            if (elisions > 0)
+            {
+                if (elisions > QuoteMatcher.MaxElisions)
+                {
+                    issues.Add(new(
+                        $"{at}.quote",
+                        $"too many elisions ({elisions}, maximum {QuoteMatcher.MaxElisions}): quote a continuous passage or split it into separate evidence items"));
+                }
+
+                var tooShort = QuoteMatcher.ShortFragments(quote);
+                if (tooShort.Count > 0)
+                {
+                    issues.Add(new(
+                        $"{at}.quote",
+                        $"quote fragment too short ({string.Join(", ", tooShort.Select(f => $"'{f}'"))}): each part between elisions needs at least {QuoteMatcher.MinFragmentChars} chars"));
+                }
+            }
+
+            if (quote.Trim().Length > MaxQuoteChars)
+            {
+                issues.Add(new($"{at}.quote", $"too long ({quote.Trim().Length} > {MaxQuoteChars} chars): quote the key phrase only"));
+            }
+
+            return issues.Count == before;
         }
 
         private void CheckQuote(string quote, EvidenceSource source, string key, string at)

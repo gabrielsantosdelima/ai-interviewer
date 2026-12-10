@@ -97,6 +97,73 @@ public class QuoteMatcherTests
     }
 
     [Fact]
+    public void Tiny_fragment_elision_does_not_match()
+    {
+        // Every fragment occurs somewhere in order, but they are too short to prove anything.
+        const string quote = "e ... a ... o ... de ... que ... um";
+        const string text = "Eu sei que de fato a equipe fez o trabalho de que um cliente precisava.";
+
+        Assert.False(QuoteMatcher.IsWellFormed(quote));
+        Assert.False(QuoteMatcher.Matches(quote, text));
+        Assert.Equal(["e", "a", "o", "de", "que", "um"], QuoteMatcher.ShortFragments(quote));
+    }
+
+    [Fact]
+    public void Mostly_elision_quote_with_one_short_fragment_does_not_match()
+    {
+        Assert.False(QuoteMatcher.Matches("eu liderei a migração ... em", Answer));
+        Assert.Equal(["em"], QuoteMatcher.ShortFragments("eu liderei a migração ... em"));
+    }
+
+    [Fact]
+    public void At_most_three_elisions_are_allowed()
+    {
+        const string three = "eu liderei a ... para microsserviços ... o offset é commitado ... depois de processar";
+        const string four = "eu liderei a ... migração para ... microsserviços em ... o offset é commitado ... depois de processar";
+
+        Assert.Equal(QuoteMatcher.MaxElisions, QuoteMatcher.ElisionCount(three));
+        Assert.True(QuoteMatcher.Matches(three, Answer));
+        Assert.Equal(4, QuoteMatcher.ElisionCount(four));
+        Assert.False(QuoteMatcher.Matches(four, Answer));
+    }
+
+    [Theory]
+    [InlineData("liderei a migr")]
+    [InlineData("iderei a migração")]
+    [InlineData("eu liderei ... ommitado depois de")]
+    public void Fragments_must_start_and_end_at_word_boundaries(string quote)
+    {
+        Assert.False(QuoteMatcher.Matches(quote, Answer));
+    }
+
+    [Fact]
+    public void Word_boundary_search_skips_a_mid_word_occurrence()
+    {
+        // The first "commit after" is inside "recommit afterwards"; the second one is whole words.
+        Assert.True(QuoteMatcher.Matches("commit after", "we recommit afterwards, then commit after the write"));
+        Assert.True(QuoteMatcher.Matches("partition key per account.", "I would use a partition key per account."));
+    }
+
+    [Fact]
+    public void Fragments_must_be_in_order_and_not_overlap()
+    {
+        Assert.False(QuoteMatcher.Matches("o offset é commitado ... eu liderei a migração", Answer));
+        Assert.False(QuoteMatcher.Matches("migração para ... para microsserviços", Answer));
+    }
+
+    [Fact]
+    public void Elision_cannot_join_fragments_of_two_answers()
+    {
+        const string q1 = "I would use a partition key per account.";
+        const string q2 = "Consumers commit after the database write.";
+        const string quote = "a partition key ... consumers commit after";
+
+        Assert.True(QuoteMatcher.IsWellFormed(quote));
+        Assert.False(QuoteMatcher.Matches(quote, q1));
+        Assert.False(QuoteMatcher.Matches(quote, q2));
+    }
+
+    [Fact]
     public void Empty_or_elision_only_quote_never_matches()
     {
         Assert.False(QuoteMatcher.Matches(string.Empty, Answer));
@@ -118,6 +185,8 @@ public class QuoteMatcherTests
     public void Short_quotes_are_detected()
     {
         Assert.Equal(15, QuoteMatcher.MinMeaningfulChars);
+        Assert.Equal(8, QuoteMatcher.MinFragmentChars);
+        Assert.Equal(3, QuoteMatcher.MaxElisions);
         Assert.True(QuoteMatcher.MeaningfulLength("o offset ... é") < QuoteMatcher.MinMeaningfulChars);
         Assert.True(QuoteMatcher.MeaningfulLength("o offset é commitado") >= QuoteMatcher.MinMeaningfulChars);
     }

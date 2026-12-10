@@ -105,7 +105,12 @@
       "properties": {
         "source": { "enum": ["answer", "cv", "jd", "extras"] },
         "turnId": { "type": ["string", "null"], "description": "Required (p1 or qN) when source is answer; null or absent otherwise." },
-        "quote": { "type": "string", "minLength": 15, "maxLength": 500 }
+        "quote": {
+          "type": "string",
+          "minLength": 15,
+          "maxLength": 500,
+          "description": "Literal text, at least 15 meaningful chars. \" ... \", \"...\" or \"[...]\" may elide parts of the same source: at most 3 elisions, each fragment at least 8 chars and made of whole words."
+        }
       }
     }
   }

@@ -95,6 +95,19 @@ public class RubricTests
         Assert.Contains(issues, i => i.StartsWith("interview.criteria[0].name: needs a name in 'pt-BR'", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(0, 5)]
+    [InlineData(0, 100)]
+    [InlineData(1, 10)]
+    public void Scale_other_than_0_to_10_is_an_issue(int min, int max)
+    {
+        // The total (spec 5.7) divides by 10, so a rubric with another scale would score wrongly.
+        var json = EmbeddedJson();
+        json["scale"] = new JsonObject { ["min"] = min, ["max"] = max };
+
+        Assert.Contains($"scale: must be 0-10 (got {min}-{max})", Issues(json));
+    }
+
     [Fact]
     public void Several_issues_are_reported_together()
     {
