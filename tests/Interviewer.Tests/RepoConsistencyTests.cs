@@ -281,11 +281,27 @@ public partial class RepoConsistencyTests
     {
         using var settings = JsonDocument.Parse(Read(".claude/settings.json"));
         var root = settings.RootElement;
-        var allow = root.GetProperty("permissions").GetProperty("allow").EnumerateArray().Select(e => e.GetString()).ToList();
+        var permissions = root.GetProperty("permissions");
+        var allow = permissions.GetProperty("allow").EnumerateArray().Select(e => e.GetString()).Order(StringComparer.Ordinal).ToList();
+        string[] expected =
+        [
+            "Bash(dotnet interviewer:*)",
+            "Bash(dotnet tool run interviewer:*)",
+            "Bash(dotnet build:*)",
+            "Bash(dotnet test:*)",
+            "Bash(dotnet format:*)",
+            "Read(me/**)",
+            "Edit(me/**)",
+        ];
 
-        Assert.False(root.GetProperty("includeCoAuthoredBy").GetBoolean());
-        Assert.Contains("Bash(dotnet interviewer:*)", allow);
-        Assert.DoesNotContain(allow, a => a is not null && (a.StartsWith("Bash(dotnet run", StringComparison.Ordinal) || a.StartsWith("Bash(dotnet pack", StringComparison.Ordinal)));
+        Assert.Equal(JsonValueKind.False, root.GetProperty("includeCoAuthoredBy").ValueKind);
+        Assert.Equal(expected.Order(StringComparer.Ordinal), allow);
+
+        // Spec 4.3 is exact: only these top-level keys and only `allow` under permissions (no deny, hooks or mode overrides).
+        Assert.Equal(
+            new[] { "$schema", "includeCoAuthoredBy", "permissions" },
+            root.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(new[] { "allow" }, permissions.EnumerateObject().Select(p => p.Name));
     }
 
     [Fact]

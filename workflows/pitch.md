@@ -17,7 +17,7 @@
 
 3. **Context.** Read `me/sessions/<id>/cv.txt` so you know the claims the pitch should match. Do not comment on the CV.
 
-4. **Record the question.** The text depends on `language` in `me/config.json` (or `dotnet interviewer session show <id> --json` → `session.language`):
+4. **Record the question.** The text depends only on `session.language` (from `dotnet interviewer session show <id> --json`; not `me/config.json`, which may have changed since the session was created):
    - `en`: `Tell me about yourself, your experience and the projects you have worked on, briefly.`
    - `pt-BR`: `Fale sobre você, suas experiências e projetos que já atuou de forma resumida.`
 
@@ -42,7 +42,7 @@
 
 7. **Submit.** Run `dotnet interviewer eval submit <id> --phase pitch me/sessions/<id>/evaluation.pitch.draft.json`.
    - Exit `0`: the score is saved; the session moves to `awaiting_jd`.
-   - Exit `4`: the issues are listed one per line (`path: message`), or a phase guard explains what is missing. Give the issues back to the evaluator (at most 2 extra rounds). If they persist, show the remaining issues to the user and stop; the session stays in its phase.
+   - Exit `4`: the issues are listed one per line (`path: message`), or a phase guard explains what is missing. Re-launch the evaluator with "session <id>, phase pitch" followed by the verbatim issue lines, and nothing else; it fixes only those items in the existing draft (without subagents, do the same yourself per `workflows/feedback.md` §Evaluator). Then submit again (at most 2 extra rounds). If they persist, show the remaining issues to the user and stop; the session stays in its phase.
 
 8. **Report.** Run `dotnet interviewer report <id>`. Read `me/sessions/<id>/evaluation.pitch.json` and show, in the format of `AGENTS.md` §7: the score (from the CLI output), a short criterion/score table, the top 3 fixes each with its quote, and any possible inconsistencies with both quotes and the clarifying question.
 

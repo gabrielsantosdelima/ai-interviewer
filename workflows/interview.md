@@ -1,6 +1,6 @@
 # Workflow: interview
 
-**Goal:** 20–30 questions generated from the session's context (JD, extras, CV), asked one at a time within the budget.
+**Goal:** Questions (default 20–30, configurable via `minQuestions`/`maxQuestions`) generated from the session's context (JD, extras, CV), asked one at a time within the budget.
 **Input:** The job description (required, message 1) and extras (optional, message 2); optionally a session id from `/interview [session id]`.
 **Done when:** `budget` or `turn answer` exits 3 (stop: `maxQuestions` reached, or the time target passed with at least `minQuestions` asked), or the user typed `stop` → go to `workflows/feedback.md`.
 
@@ -10,6 +10,7 @@ The minimum number of questions wins over the time target: the 30 minutes are a 
 
 1. **Session.** Use the id from the argument, or run `dotnet interviewer session current` (exit `3` = no unfinished session → `workflows/pitch.md`). Then run `dotnet interviewer session show <id> --json` and read `session.phase`, `session.language`, `session.pausedAt` and the `budget` block.
    - `phase=pitch` → `workflows/pitch.md` first (the pitch is mandatory and comes first).
+   - `phase=awaiting_jd` → step 2.
    - `phase=done` or `abandoned` → this attempt is over; offer `/pitch` for a new one or `/feedback` to see the results.
    - `pausedAt` set, or resuming after an interruption (a new chat, Claude Code closed) → `dotnet interviewer session resume <id>` (a gap of 5+ minutes counts as a pause, so the clock is fair).
    - `phase=interview` with interview turns already asked (resuming) → run `dotnet interviewer transcript <id> --phase interview` and `dotnet interviewer plan show <id>` to rebuild your context, then `dotnet interviewer budget <id>` and jump to step 6. If the last turn is open ("(no answer yet)"), show that question again (same text) and record its answer before anything else.
@@ -60,6 +61,7 @@ The minimum number of questions wins over the time target: the 30 minutes are a 
         __END_ANSWER__
         ```
       - Exit `4` "empty answer" → repeat the question and remind the user they can type 'skip'.
+      - Exit `4` "session paused" → `dotnet interviewer session resume <id>`, then retry the same `turn answer` with the same text.
    e. **Read the budget block** printed by `turn answer` (the answer is always saved first):
       - Exit `3` (`verdict: stop`) → step 7. No more questions.
       - `verdict: wrap_up` → the next questions close uncovered priority-1 topics.
@@ -72,6 +74,7 @@ The minimum number of questions wins over the time target: the 30 minutes are a 
 
 ## Question generation rules
 
+- Language: write every question, follow-up and reaction (including the "Question N:" label and the opening message) in `session.language`. CLI identifiers (`--kind` values, topic ids) stay in English.
 - Sources: only this session's JD + extras + CV. Each question covers one concept; answerable in about 1 minute of typing; no multi-part questions.
 - Kinds (`kind`) and target share of the projected total:
   - `concept` (popular questions, fundamentals) 30–40%.
