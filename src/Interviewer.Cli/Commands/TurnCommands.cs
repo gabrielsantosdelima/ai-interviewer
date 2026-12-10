@@ -1,4 +1,5 @@
 using Interviewer.Core;
+using Interviewer.Core.Budget;
 using Interviewer.Core.Reports;
 using Interviewer.Core.Sessions;
 
@@ -33,6 +34,12 @@ public static class TurnCommands
             [new PositionalSpec("id"), new PositionalSpec("turnId"), new PositionalSpec("file", Required: false)],
             [new OptionSpec("skip", "skip the question (score 0); no answer text allowed"), Json],
             Answer),
+        new CommandSpec(
+            "budget",
+            "Time and question budget with pace and verdict (exit 3 means stop: go to feedback).",
+            [new PositionalSpec("id")],
+            [Json],
+            Budget),
         new CommandSpec(
             "transcript",
             "Print the questions and answers as markdown (or --json).",
@@ -89,22 +96,69 @@ public static class TurnCommands
         var text = source is null ? null : InputReader.Read(source, c).Text;
         var result = service.Answer(a.Positional(0), a.Positional(1), text, skip);
 
+        // The answer is already stored; the budget (and so the exit code) reflects the state after it.
+        var budget = result.Turn.Phase == TurnPhase.Interview ? service.Budget(result.Session.Id) : null;
         var o = new Output(c);
         if (a.Flag("json"))
         {
-            // F4: add the BudgetStatus for interview turns.
-            o.Json(new AnswerReport(result.Turn.Id, result.Turn.Skipped, result.Words, result.Seconds));
+            o.Json(new AnswerReport(result.Turn.Id, result.Turn.Skipped, result.Words, result.Seconds, budget));
         }
         else
         {
             var detail = result.Turn.Skipped ? "skipped" : $"{result.Words} words";
             o.Ok($"Recorded {result.Turn.Id} ({detail}, {result.Seconds}s)");
-            // F4: print the budget block for interview turns here.
+            if (budget is not null)
+            {
+                WriteBudgetBlock(o, budget);
+            }
         }
 
-        // F4: interview turns return Review (3) when the budget verdict is stop.
-        return ExitCodes.Ok;
+        return budget?.Verdict == BudgetVerdict.Stop ? ExitCodes.Review : ExitCodes.Ok;
     }
+
+    internal static int Budget(ParsedArgs a, CliContext c)
+    {
+        var service = SessionCommands.Service(a, c);
+        var status = service.Budget(a.Positional(0));
+        var o = new Output(c);
+        if (a.Flag("json"))
+        {
+            o.Json(status);
+        }
+        else
+        {
+            WriteBudgetBlock(o, status);
+        }
+
+        return status.Verdict == BudgetVerdict.Stop ? ExitCodes.Review : ExitCodes.Ok;
+    }
+
+    /// <summary>The text block of spec 6.4 (also used by `turn answer` and `session show`).</summary>
+    internal static void WriteBudgetBlock(Output o, BudgetStatus s)
+    {
+        o.Line(
+            $"elapsed {Clock(s.ElapsedSeconds)} / target {Clock(s.TotalSeconds)} ({Clock(s.ReserveSeconds)} reserved for feedback)"
+            + $" · remaining {Clock(Math.Max(0, s.RemainingSeconds))} · over target {Clock(s.OverTargetSeconds)}");
+        o.Line(
+            $"questions {s.QuestionsAsked} asked (min {s.MinQuestions}, max {s.MaxQuestions}) · avg {s.AvgSecondsPerQuestion}s"
+            + $" · fit {s.QuestionsThatFit} more → projected {s.ProjectedTotal}");
+        var line = $"verdict: {WireNames.Of(s.Verdict)} · pace: {WireNames.Of(s.Pace)}";
+        if (s.Verdict == BudgetVerdict.Stop)
+        {
+            o.Warn(line);
+            o.Warn("stop: go to feedback (`workflows/feedback.md`); no more questions");
+        }
+        else
+        {
+            o.Line(line);
+        }
+
+        o.Line($"uncovered: {(s.UncoveredTopics.Count == 0 ? "none" : string.Join(", ", s.UncoveredTopics))}");
+        o.Line($"kinds: {(s.KindCounts.Count == 0 ? "none" : string.Join(", ", s.KindCounts.Select(k => $"{k.Key} {k.Value}")))}");
+    }
+
+    /// <summary>m:ss, with minutes unbounded (90 minutes is 90:00).</summary>
+    private static string Clock(int seconds) => $"{seconds / 60}:{seconds % 60:00}";
 
     internal static int Transcript(ParsedArgs a, CliContext c)
     {
