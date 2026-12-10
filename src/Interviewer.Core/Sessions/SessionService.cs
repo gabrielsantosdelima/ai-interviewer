@@ -47,6 +47,13 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
 
     public Session Get(string id) => Store.Load(id);
 
+    /// <summary>The injected clock truncated to milliseconds, the precision of the stored timestamps.</summary>
+    private DateTimeOffset Now()
+    {
+        var now = clock.GetUtcNow();
+        return now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMillisecond));
+    }
+
     /// <summary>The most recently created session that is not done or abandoned.</summary>
     public Session? Current() => Store.List().LastOrDefault(s => !s.IsTerminal);
 
@@ -62,7 +69,7 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
                 ExitCodes.Review);
         }
 
-        var now = clock.GetUtcNow();
+        var now = Now();
         var cleanLabel = string.IsNullOrWhiteSpace(label) ? null : Whitespace().Replace(label.Trim(), " ");
         var id = NewId(now, cleanLabel);
         var session = new Session(
@@ -123,7 +130,7 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
             throw new BlockedException($"session {id} is already paused; run `interviewer session resume {id}`");
         }
 
-        session = session with { PausedAt = clock.GetUtcNow() };
+        session = session with { PausedAt = Now() };
         Store.Save(session);
         return session;
     }
@@ -132,7 +139,7 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
     {
         var session = Store.Load(id);
         EnsureNotTerminal(session, "resume");
-        var now = clock.GetUtcNow();
+        var now = Now();
         Pause? added = null;
         if (session.PausedAt is { } pausedAt)
         {
@@ -157,7 +164,7 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
     {
         var session = Store.Load(id);
         EnsureNotTerminal(session, "abandon");
-        var now = clock.GetUtcNow();
+        var now = Now();
         session = session with
         {
             Phase = SessionPhase.Abandoned,
@@ -201,6 +208,19 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
         }
 
         var stored = PrepareDoc(text, "extras");
+
+        // With extras the plan must have an extras topic (5.4): reject before writing when the stored plan would stop validating.
+        if (Store.LoadPlan(id) is { } plan)
+        {
+            var issues = PlanValidator.Check(plan, session.Budget.MaxQuestions, hasExtras: true, []);
+            if (issues.Count > 0)
+            {
+                throw new BlockedException(
+                    $"extras rejected: the current plan would no longer be valid ({issues.Count} issue(s)); run `plan set {id}` again with a plan that has a topic with source 'extras', then save the extras",
+                    [.. issues.Select(i => i.ToString())]);
+            }
+        }
+
         return WriteDoc(session, SessionStore.ExtrasFileName, "extras", stored, jd: false);
     }
 
@@ -219,12 +239,12 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
         if (plan is null)
         {
             throw new BlockedException(
-                $"plan rejected: {issues.Count} issue(s); fix them and run `plan set` again (schema: `interviewer schema plan`)",
+                $"plan rejected: {issues.Count} issue(s); fix them and run `plan set` again (schema: schemas/plan.schema.json in the repo)",
                 [.. issues.Select(i => i.ToString())]);
         }
 
+        // plan.json is the only file written, so there is no pair to keep consistent. LastActivityAt is not touched (spec 6.3).
         Store.SavePlan(id, plan);
-        Store.Save(session with { LastActivityAt = clock.GetUtcNow() });
         return plan;
     }
 
@@ -254,7 +274,7 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
             throw new BlockedException($"question is too long ({question.Length} > {MaxQuestionChars} characters); ask one short question");
         }
 
-        var now = clock.GetUtcNow();
+        var now = Now();
         var interviewTurns = turns.Count(t => t.Phase == TurnPhase.Interview);
         Turn turn;
         if (request.Phase == TurnPhase.Pitch)
@@ -270,9 +290,13 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
             }
         }
 
+        // Write order: session.json first, then the transcript. A crash in between leaves InterviewStartedAt (and
+        // LastActivityAt) set but no q1; the next Ask sees no interview turns and sets InterviewStartedAt again, so
+        // the damage heals itself. The reverse order would leave q1 with no InterviewStartedAt, which nothing repairs.
+        session = session with { LastActivityAt = now };
+        Store.Save(session);
         Store.SaveTranscript(id, [.. turns, turn]);
-        Store.Save(session with { LastActivityAt = now });
-        return new AskResult(session with { LastActivityAt = now }, turn, request.Phase == TurnPhase.Pitch ? 1 : interviewTurns + 1, session.Budget.MaxQuestions);
+        return new AskResult(session, turn, request.Phase == TurnPhase.Pitch ? 1 : interviewTurns + 1, session.Budget.MaxQuestions);
     }
 
     public AnswerResult Answer(string id, string turnId, string? text, bool skip)
@@ -316,8 +340,11 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
             throw new BlockedException($"answer is too long ({answer.Length} > {MaxAnswerChars} characters); shorten it");
         }
 
-        var now = clock.GetUtcNow();
+        var now = Now();
         var answered = turn with { Answer = answer, AnsweredAt = now, Skipped = skip };
+
+        // Write order: transcript first, then session.json. The answer is the data that must not be lost; a crash in
+        // between only leaves LastActivityAt stale (at worst a spurious gap pause on the next resume).
         Store.SaveTranscript(id, [.. turns.Select(t => t.Id == turnId ? answered : t)]);
         session = session with { LastActivityAt = now };
         Store.Save(session);
@@ -411,7 +438,7 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
 
     private DocResult WriteDoc(Session session, string fileName, string source, string stored, bool jd)
     {
-        var now = clock.GetUtcNow();
+        var now = Now();
         var hits = InjectionScanner.Scan(stored);
         var doc = MakeDoc(fileName, stored, now);
         var flags = session.InjectionFlags
@@ -419,10 +446,12 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
             .Concat(hits.Select(h => new InjectionFlag(source, h.Term, h.Snippet)))
             .ToList();
 
+        // Write order: the document, then session.json (DocRef, flags, phase). A crash in between leaves a new file with
+        // the old DocRef; repeating the command rewrites both. LastActivityAt is not touched (spec 6.3).
         Store.WriteDoc(session.Id, fileName, stored);
         session = jd
-            ? session with { Jd = doc, Phase = SessionPhase.Interview, InjectionFlags = flags, LastActivityAt = now }
-            : session with { Extras = doc, InjectionFlags = flags, LastActivityAt = now };
+            ? session with { Jd = doc, Phase = SessionPhase.Interview, InjectionFlags = flags }
+            : session with { Extras = doc, InjectionFlags = flags };
         Store.Save(session);
         return new DocResult(session, stored.Length, jd && stored.Length < ShortJdChars, hits);
     }

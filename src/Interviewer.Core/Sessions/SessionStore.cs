@@ -98,8 +98,12 @@ public sealed class SessionStore(WorkspacePaths paths)
     public void WriteDoc(string id, string fileName, string text) =>
         AtomicFile.WriteAllText(FilePath(id, fileName), text);
 
-    /// <summary>All sessions ordered by creation time. Folders with a non-id name or no session.json are ignored.</summary>
-    public IReadOnlyList<Session> List()
+    /// <summary>
+    /// All sessions ordered by creation time. Folders with a non-id name or no session.json are ignored.
+    /// A session whose session.json cannot be read is skipped (so one corrupt session never blocks list, current or new);
+    /// its error message is added to <paramref name="unreadable"/> when given.
+    /// </summary>
+    public IReadOnlyList<Session> List(ICollection<string>? unreadable = null)
     {
         if (!Directory.Exists(paths.SessionsDir))
         {
@@ -110,9 +114,18 @@ public sealed class SessionStore(WorkspacePaths paths)
         foreach (var dir in Directory.EnumerateDirectories(paths.SessionsDir))
         {
             var id = Path.GetFileName(dir);
-            if (WorkspacePaths.IsValidSessionId(id) && Exists(id))
+            if (!WorkspacePaths.IsValidSessionId(id) || !Exists(id))
+            {
+                continue;
+            }
+
+            try
             {
                 sessions.Add(Load(id));
+            }
+            catch (InterviewerException ex)
+            {
+                unreadable?.Add(ex.Message);
             }
         }
 

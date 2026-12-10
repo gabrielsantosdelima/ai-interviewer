@@ -36,7 +36,7 @@ public static class SessionCommands
             SetExtras),
         new CommandSpec(
             "plan set",
-            "Validate and save the topic plan (file or '-' for stdin). See `interviewer schema plan`.",
+            "Validate and save the topic plan (file or '-' for stdin). Schema: schemas/plan.schema.json in the repo.",
             [new PositionalSpec("id"), new PositionalSpec("file")],
             [Json],
             PlanSet),
@@ -75,8 +75,14 @@ public static class SessionCommands
 
     internal static int List(ParsedArgs a, CliContext c)
     {
-        var sessions = Service(a, c).Store.List();
+        var unreadable = new List<string>();
+        var sessions = Service(a, c).Store.List(unreadable);
         var o = new Output(c);
+        foreach (var problem in unreadable)
+        {
+            c.Err.WriteLine($"warning: skipped unreadable session: {problem}");
+        }
+
         if (a.Flag("json"))
         {
             o.Json<IReadOnlyList<SessionSummary>>([.. sessions.Select(s => new SessionSummary(s.Id, s.Label, s.Phase, s.CreatedAt, s.Scores))]);

@@ -67,6 +67,37 @@ public class PlanValidatorTests
         Assert.Empty(Issues(Plan([.. Enumerable.Range(1, 3).Select(i => Topic($"t{i}", priority: 3))])));
     }
 
+    [Fact]
+    public void Wrong_topic_count_does_not_hide_cross_field_issues()
+    {
+        var issues = Issues(Plan(Topic("a", "cv"), Topic("b", "cv")), extras: true, used: "gone");
+
+        Assert.Contains("topics: must have 3-15 topics (got 2)", issues);
+        Assert.Contains(issues, i => i.Contains("at least one topic with source 'jd'", StringComparison.Ordinal));
+        Assert.Contains(issues, i => i.Contains("source 'extras'", StringComparison.Ordinal));
+        Assert.Contains(issues, i => i.Contains("'gone'", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Wrong_topic_count_is_reported_once_and_the_plan_is_rejected()
+    {
+        var (plan, issues) = PlanValidator.Validate(Plan(Topic("a"), Topic("b")), 30, hasExtras: false, []);
+
+        Assert.Null(plan);
+        Assert.Single(issues, i => i.Message.Contains("3-15 topics", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Check_on_a_parsed_plan_reports_count_and_cross_field_issues()
+    {
+        var plan = new InterviewPlan(1, [new PlanTopic("a", "a", PlanSource.Cv, 2)]);
+
+        var issues = PlanValidator.Check(plan, 30, hasExtras: false, []).Select(i => i.ToString()).ToList();
+
+        Assert.Contains("topics: must have 3-15 topics (got 1)", issues);
+        Assert.Contains(issues, i => i.Contains("source 'jd'", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("Kafka")]
     [InlineData("-kafka")]

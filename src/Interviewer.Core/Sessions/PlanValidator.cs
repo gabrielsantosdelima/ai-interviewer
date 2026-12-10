@@ -45,11 +45,12 @@ public static partial class PlanValidator
             return (null, issues);
         }
 
-        issues.AddRange(Check(plan, maxQuestions, hasExtras, usedTopics));
+        // Parse already reported a wrong topic count, so only the cross-field rules are added here: one call lists every issue.
+        issues.AddRange(CheckCrossFields(plan, maxQuestions, hasExtras, usedTopics));
         return issues.Count == 0 ? (plan, issues) : (null, issues);
     }
 
-    /// <summary>The cross-field rules of 5.4 on an already well-formed plan.</summary>
+    /// <summary>All rules of 5.4 (topic count and cross-field rules) on an already parsed plan, e.g. the stored plan.</summary>
     public static IReadOnlyList<ValidationIssue> Check(
         InterviewPlan plan,
         int maxQuestions,
@@ -57,8 +58,19 @@ public static partial class PlanValidator
         IReadOnlyCollection<string> usedTopics)
     {
         var issues = new List<ValidationIssue>();
+        CheckCount(plan.Topics.Count, issues);
+        issues.AddRange(CheckCrossFields(plan, maxQuestions, hasExtras, usedTopics));
+        return issues;
+    }
+
+    private static List<ValidationIssue> CheckCrossFields(
+        InterviewPlan plan,
+        int maxQuestions,
+        bool hasExtras,
+        IReadOnlyCollection<string> usedTopics)
+    {
+        var issues = new List<ValidationIssue>();
         var topics = plan.Topics;
-        CheckCount(topics.Count, issues);
 
         var firstIndex = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < topics.Count; i++)
@@ -127,6 +139,7 @@ public static partial class PlanValidator
             }
 
             var before = issues.Count;
+            var countIssues = 0;
             CheckProperties(root, "$", RootProperties, issues);
 
             if (!root.TryGetProperty("schemaVersion", out var version))
@@ -149,7 +162,8 @@ public static partial class PlanValidator
             }
             else
             {
-                CheckCount(array.GetArrayLength(), issues);
+                // A wrong topic count alone still yields a plan, so the cross-field issues are reported in the same call.
+                countIssues = CheckCount(array.GetArrayLength(), issues) ? 0 : 1;
                 var index = 0;
                 foreach (var item in array.EnumerateArray())
                 {
@@ -163,7 +177,7 @@ public static partial class PlanValidator
                 }
             }
 
-            return issues.Count == before ? new InterviewPlan(InterviewPlan.CurrentSchemaVersion, topics) : null;
+            return issues.Count == before + countIssues ? new InterviewPlan(InterviewPlan.CurrentSchemaVersion, topics) : null;
         }
     }
 
@@ -216,12 +230,16 @@ public static partial class PlanValidator
         return issues.Count == before ? topic : null;
     }
 
-    private static void CheckCount(int count, List<ValidationIssue> issues)
+    /// <summary>Adds an issue when the count is out of range; returns true when the count is fine.</summary>
+    private static bool CheckCount(int count, List<ValidationIssue> issues)
     {
-        if (count is < MinTopics or > MaxTopics)
+        if (count is >= MinTopics and <= MaxTopics)
         {
-            issues.Add(new("topics", $"must have {MinTopics}-{MaxTopics} topics (got {count})"));
+            return true;
         }
+
+        issues.Add(new("topics", $"must have {MinTopics}-{MaxTopics} topics (got {count})"));
+        return false;
     }
 
     private static void CheckTopicFields(PlanTopic t, string at, List<ValidationIssue> issues)

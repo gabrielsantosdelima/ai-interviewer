@@ -43,6 +43,14 @@ public sealed class SessionKit : IDisposable
         return SetPhase(s.Id, SessionPhase.AwaitingJd);
     }
 
+    /// <summary>Session in phase interview with the job description set but no plan yet.</summary>
+    public Session JdSet()
+    {
+        var s = PitchDone();
+        Service.SetJd(s.Id, Fixtures.JdText);
+        return Service.Get(s.Id);
+    }
+
     /// <summary>Session ready for interview questions: jd set, plan set, optional extras.</summary>
     public Session InterviewReady(bool extras = false)
     {
@@ -67,20 +75,41 @@ public sealed class SessionKit : IDisposable
         return session;
     }
 
-    /// <summary>Every file of the session folder with its bytes, to prove a rejected call changed nothing.</summary>
-    public Dictionary<string, string> Snapshot(string id) =>
-        Directory.EnumerateFiles(Store.Dir(id))
-            .ToDictionary(f => Path.GetFileName(f), f => Convert.ToBase64String(File.ReadAllBytes(f)), StringComparer.Ordinal);
+    /// <summary>
+    /// Every file under me/sessions (all session folders, so also any new or removed folder) with its bytes, keyed by
+    /// relative path. There is no separate sessions index file: the folders are the index.
+    /// </summary>
+    public Dictionary<string, string> Snapshot() =>
+        Directory.Exists(Ws.Paths.SessionsDir)
+            ? Directory.EnumerateFiles(Ws.Paths.SessionsDir, "*", SearchOption.AllDirectories)
+                .ToDictionary(
+                    f => Path.GetRelativePath(Ws.Paths.SessionsDir, f).Replace('\\', '/'),
+                    f => Convert.ToBase64String(File.ReadAllBytes(f)),
+                    StringComparer.Ordinal)
+            : [];
+
+    /// <summary>Runs <paramref name="act"/> (which is expected to throw) and asserts the sessions tree is byte-identical afterwards.</summary>
+    public void AssertUnchanged(Action act)
+    {
+        var before = Snapshot();
+        try
+        {
+            act();
+        }
+        finally
+        {
+            Assert.Equal(before, Snapshot());
+        }
+    }
 
     /// <summary>Asserts the call is rejected with exit 4, a message containing <paramref name="contains"/>, and no file changed.</summary>
-    public BlockedException Guard(string id, Action act, string contains)
+    public BlockedException AssertBlocked(Action act, string contains)
     {
-        var before = Snapshot(id);
-        var ex = Assert.Throws<BlockedException>(act);
-        Assert.Contains(contains, ex.Message, StringComparison.Ordinal);
-        Assert.Equal(ExitCodes.Blocked, ex.ExitCode);
-        Assert.Equal(before, Snapshot(id));
-        return ex;
+        BlockedException? caught = null;
+        AssertUnchanged(() => caught = Assert.Throws<BlockedException>(act));
+        Assert.Contains(contains, caught!.Message, StringComparison.Ordinal);
+        Assert.Equal(ExitCodes.Blocked, caught.ExitCode);
+        return caught;
     }
 
     public void Dispose() => Ws.Dispose();
