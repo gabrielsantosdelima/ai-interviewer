@@ -23,6 +23,25 @@ public static class Fixtures
 
     public static string CvText => string.Join("\n", CvLines);
 
+    /// <summary>Fictional job description, over 300 characters.</summary>
+    public static readonly string JdText = string.Join(
+        "\n",
+        "Senior Backend Engineer - Contoso Payments",
+        "We run payment processing on .NET and need an engineer who owns services end to end.",
+        "Must have: C#, ASP.NET Core, Kafka (consumers, partitions, offsets), PostgreSQL, Kubernetes.",
+        "Nice to have: Azure, observability, domain-driven design.",
+        "You will design idempotent consumers, review code and mentor two mid-level engineers.");
+
+    /// <summary>A valid plan: required questions = 3 (kafka 2, k8s 1), plus 1 with the extras topic.</summary>
+    public static string PlanJson(bool withExtras = false) =>
+        "{ \"schemaVersion\": 1, \"topics\": ["
+        + "{ \"id\": \"kafka\", \"name\": \"Kafka: consumers and partitions\", \"source\": \"jd\", \"priority\": 1 },"
+        + "{ \"id\": \"k8s\", \"name\": \"Kubernetes basics\", \"source\": \"jd\", \"priority\": 2 },"
+        + "{ \"id\": \"sql\", \"name\": \"PostgreSQL indexing\", \"source\": \"jd\", \"priority\": 3 },"
+        + "{ \"id\": \"outbox\", \"name\": \"Outbox claim from the CV\", \"source\": \"cv\", \"priority\": 3 }"
+        + (withExtras ? ",{ \"id\": \"ddd\", \"name\": \"Domain-driven design\", \"source\": \"extras\", \"priority\": 3 }" : string.Empty)
+        + "] }";
+
     public static byte[] BuildDocx(params string[] paragraphs)
     {
         var body = string.Concat(paragraphs.Select(p => $"<w:p><w:r><w:t xml:space=\"preserve\">{Esc(p)}</w:t></w:r></w:p>"));

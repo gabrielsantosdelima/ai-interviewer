@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ai-interviewer interview plan",
+  "description": "me/sessions/<id>/plan.json. Structural contract only: the CLI (`plan set`) also enforces cross-field rules (at least one jd topic, an extras topic when the session has extras, unique ids, sum of required questions <= maxQuestions, topics already used by asked questions must be kept).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "topics"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "topics": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 15,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "source", "priority"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "source": { "enum": ["jd", "extras", "cv"] },
+          "priority": { "type": "integer", "minimum": 1, "maximum": 3 }
+        }
+      }
+    }
+  }
+}
