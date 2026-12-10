@@ -2,8 +2,10 @@
   <Folder Name="/src/">
     <Project Path="src/Interviewer.Cli/Interviewer.Cli.csproj" />
     <Project Path="src/Interviewer.Core/Interviewer.Core.csproj" />
+    <Project Path="src/Interviewer.Web/Interviewer.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Interviewer.Tests/Interviewer.Tests.csproj" />
+    <Project Path="tests/Interviewer.Web.Tests/Interviewer.Web.Tests.csproj" />
   </Folder>
 </Solution>
