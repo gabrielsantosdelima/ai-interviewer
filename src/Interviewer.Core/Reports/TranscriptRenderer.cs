@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Interviewer.Core.Budget;
 using Interviewer.Core.Sessions;
@@ -30,6 +31,15 @@ public static class TranscriptRenderer
             {
                 var words = turn.Answer is null ? 0 : turn.Answer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
                 sb.Append(" · ").Append(BudgetCalculator.ActiveSeconds(session, turn.AskedAt, answeredAt)).Append("s · ").Append(words).Append(" words");
+            }
+
+            if (turn.Voice is { } voice)
+            {
+                sb.Append(" · voice ").Append(voice.AudioSeconds / 60).Append(':').Append((voice.AudioSeconds % 60).ToString("00", CultureInfo.InvariantCulture)).Append(" spoken");
+                if (voice.Edited)
+                {
+                    sb.Append(" · edited after transcription");
+                }
             }
 
             sb.Append('\n');

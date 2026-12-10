@@ -23,6 +23,9 @@ public sealed record AskRequest(
 /// <summary>Number is the interview question count including this one (1 for the pitch); Max is the budget maximum.</summary>
 public sealed record AskResult(Session Session, Turn Turn, int Number, int Max);
 
+/// <summary>What a client reports about a spoken pitch answer; <see cref="TurnVoice.Edited"/> is computed by the service, never sent.</summary>
+public sealed record VoiceCapture(string RawTranscript, int AudioSeconds, string Engine);
+
 public sealed record AnswerResult(Session Session, Turn Turn, int Words, int Seconds);
 
 public sealed record ResumeResult(Session Session, Pause? AddedPause);
@@ -42,6 +45,8 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
     public const int ShortJdChars = 300;
     public static readonly TimeSpan ResumeGap = TimeSpan.FromMinutes(5);
     public const string PitchTurnId = "p1";
+    public const string VoiceEngine = "web-speech";
+    public const int MaxVoiceSeconds = 300;
 
     public SessionStore Store { get; } = new(paths);
 
@@ -306,11 +311,16 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
         return new AskResult(session, turn, request.Phase == TurnPhase.Pitch ? 1 : interviewTurns + 1, session.Budget.MaxQuestions);
     }
 
-    public AnswerResult Answer(string id, string turnId, string? text, bool skip)
+    public AnswerResult Answer(string id, string turnId, string? text, bool skip, VoiceCapture? voice = null)
     {
         if (skip && text is not null)
         {
             throw new UsageException("--skip and an answer text are mutually exclusive: send the text or pass --skip, not both");
+        }
+
+        if (skip && voice is not null)
+        {
+            throw new UsageException("voice metadata and skip are mutually exclusive: a skipped turn has no spoken answer");
         }
 
         var session = Store.Load(id);
@@ -347,8 +357,10 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
             throw new BlockedException($"answer is too long ({answer.Length} > {MaxAnswerChars} characters); shorten it");
         }
 
+        var turnVoice = voice is null ? null : CheckVoice(turn, voice, answer!);
+
         var now = Now();
-        var answered = turn with { Answer = answer, AnsweredAt = now, Skipped = skip };
+        var answered = turn with { Answer = answer, AnsweredAt = now, Skipped = skip, Voice = turnVoice };
 
         // Write order: transcript first, then session.json. The answer is the data that must not be lost; a crash in
         // between only leaves LastActivityAt stale (at worst a spurious gap pause on the next resume).
@@ -357,6 +369,38 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
         Store.Save(session);
         var words = answer is null ? 0 : answer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
         return new AnswerResult(session, answered, words, BudgetCalculator.ActiveSeconds(session, answered.AskedAt, now));
+    }
+
+    /// <summary>Validates the voice metadata and computes Edited: whether the stored answer differs from the raw transcription.</summary>
+    private static TurnVoice CheckVoice(Turn turn, VoiceCapture voice, string answer)
+    {
+        if (turn.Id != PitchTurnId)
+        {
+            throw new BlockedException($"voice metadata is only accepted for the pitch ({PitchTurnId}); {turn.Id} is answered with text");
+        }
+
+        var raw = TextNormalizer.ForStorage(voice.RawTranscript ?? string.Empty);
+        if (raw.Length == 0)
+        {
+            throw new BlockedException("voice.rawTranscript is empty: send the transcription as recognized");
+        }
+
+        if (raw.Length > MaxAnswerChars)
+        {
+            throw new BlockedException($"voice.rawTranscript is too long ({raw.Length} > {MaxAnswerChars} characters)");
+        }
+
+        if (voice.AudioSeconds is < 1 or > MaxVoiceSeconds)
+        {
+            throw new BlockedException($"voice.audioSeconds must be 1-{MaxVoiceSeconds} (got {voice.AudioSeconds})");
+        }
+
+        if (voice.Engine != VoiceEngine)
+        {
+            throw new BlockedException($"voice.engine must be '{VoiceEngine}' (got '{voice.Engine}')");
+        }
+
+        return new TurnVoice(raw, voice.AudioSeconds, voice.Engine, !string.Equals(raw, answer, StringComparison.Ordinal));
     }
 
     private Turn AskPitch(Session session, IReadOnlyList<Turn> turns, AskRequest request, string question, DateTimeOffset now)

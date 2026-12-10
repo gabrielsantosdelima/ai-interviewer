@@ -96,4 +96,44 @@ public class TranscriptRendererTests
         Assert.DoesNotContain("##", md, StringComparison.Ordinal);
         Assert.StartsWith("# Transcript", md, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Voice_turn_header_shows_the_spoken_time_and_the_edit_flag()
+    {
+        using var kit = new SessionKit();
+        var s = kit.NewSession();
+        kit.Service.Ask(s.Id, new AskRequest(TurnPhase.Pitch, SessionKit.PitchQuestion));
+        kit.Clock.Advance(TimeSpan.FromSeconds(100));
+        kit.Service.Answer(s.Id, "p1", "I build payment systems.", skip: false, new VoiceCapture("i build payment systems", 75, "web-speech"));
+
+        var md = TranscriptRenderer.Render(kit.Service.Get(s.Id), kit.Store.LoadTranscript(s.Id), null);
+
+        Assert.Contains("\n## p1 · pitch · 100s · 4 words · voice 1:15 spoken · edited after transcription\n", md, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Unedited_voice_turn_omits_the_edit_note_and_pads_the_seconds()
+    {
+        using var kit = new SessionKit();
+        var s = kit.NewSession();
+        kit.Service.Ask(s.Id, new AskRequest(TurnPhase.Pitch, SessionKit.PitchQuestion));
+        kit.Service.Answer(s.Id, "p1", "I build payment systems.", skip: false, new VoiceCapture("I build payment systems.", 61, "web-speech"));
+
+        var md = TranscriptRenderer.Render(kit.Service.Get(s.Id), kit.Store.LoadTranscript(s.Id), null);
+
+        Assert.Contains(" · voice 1:01 spoken\n", md, StringComparison.Ordinal);
+        Assert.DoesNotContain("edited", md, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Typed_turn_header_is_identical_to_v1()
+    {
+        using var kit = new SessionKit();
+        var s = kit.PitchAnswered();
+
+        var md = TranscriptRenderer.Render(kit.Service.Get(s.Id), kit.Store.LoadTranscript(s.Id), TurnPhase.Pitch);
+
+        Assert.Contains("\n## p1 · pitch · 0s · 10 words\n**Q:** Tell me about yourself.\n**A:** I am a backend engineer with eight years of experience.\n", md, StringComparison.Ordinal);
+        Assert.DoesNotContain("voice", md, StringComparison.Ordinal);
+    }
 }

@@ -1,27 +1,35 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
+using Interviewer.Core;
+using Interviewer.Web.Tests.Support;
 
 namespace Interviewer.Web.Tests;
 
-public class HealthTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class HealthTests
 {
     [Fact]
-    public async Task Health_returns_ok()
+    public async Task Health_reports_version_workspace_and_repo_root()
     {
-        using var client = factory.CreateClient();
+        await using var host = await WebTestHost.StartAsync();
 
-        var response = await client.GetAsync("/api/health", TestContext.Current.CancellationToken);
+        var response = await host.Get("/api/health");
+        var body = await WebTestHost.Body(response);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(VersionInfo.Current, body.GetProperty("version").GetString());
+        Assert.Equal(host.Workspace.Home, body.GetProperty("workspace").GetString());
+        Assert.True(File.Exists(Path.Combine(body.GetProperty("repoRoot").GetString()!, "ai-interviewer.slnx")));
     }
 
     [Fact]
-    public async Task Unknown_api_route_is_not_found_instead_of_spa_fallback()
+    public async Task Unknown_api_route_is_a_problem_not_the_spa_fallback()
     {
-        using var client = factory.CreateClient();
+        await using var host = await WebTestHost.StartAsync();
 
-        var response = await client.GetAsync("/api/nope", TestContext.Current.CancellationToken);
+        var response = await host.Get("/api/nope");
+        var body = await WebTestHost.Body(response);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("not_found", body.GetProperty("code").GetString());
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 }

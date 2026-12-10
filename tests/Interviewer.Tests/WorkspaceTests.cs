@@ -165,4 +165,98 @@ public class WorkspaceTests
         Assert.Contains("scaffold/config.json", names);
         Assert.Contains("scaffold/README.md", names);
     }
+
+    // ---------- voice config and ConfigWriter ----------
+
+    [Fact]
+    public void Config_without_a_voice_section_gets_the_defaults_and_consent_is_off()
+    {
+        var c = ConfigLoader.Parse("""{ "language": "pt-BR" }""", "config.json");
+
+        Assert.Equal(new VoiceConfig { Enabled = true, SpeakQuestions = true, CloudSpeechConsent = false }, c.Voice);
+    }
+
+    [Fact]
+    public void Config_voice_section_overrides_only_the_given_fields()
+    {
+        var c = ConfigLoader.Parse("""{ "voice": { "cloudSpeechConsent": true } }""", "config.json");
+
+        Assert.True(c.Voice.Enabled);
+        Assert.True(c.Voice.SpeakQuestions);
+        Assert.True(c.Voice.CloudSpeechConsent);
+    }
+
+    [Theory]
+    [InlineData("""{ "voice": { "enabled": "yes" } }""")]
+    [InlineData("""{ "voice": { "other": true } }""")]
+    [InlineData("""{ "voice": true }""")]
+    [InlineData("""{ "voice": null }""")]
+    public void Config_voice_section_rejects_wrong_types_unknown_fields_and_null(string json)
+    {
+        Assert.Throws<InterviewerException>(() => ConfigLoader.Parse(json, "config.json"));
+    }
+
+    [Fact]
+    public void The_scaffold_config_has_the_voice_section_with_consent_off()
+    {
+        var c = ConfigLoader.Parse(EmbeddedResources.ReadText("scaffold/config.json"), "config.json");
+
+        Assert.Equal(new VoiceConfig(), c.Voice);
+        Assert.False(c.Voice.CloudSpeechConsent);
+    }
+
+    [Fact]
+    public void ConfigWriter_saves_a_valid_config_atomically_and_it_loads_back()
+    {
+        using var ws = new TempWorkspace();
+        var config = ConfigLoader.Load(ws.Paths);
+        config.Voice.CloudSpeechConsent = true;
+        config.Budget.MinQuestions = 3;
+        config.Budget.MaxQuestions = 5;
+
+        ConfigWriter.Save(ws.Paths, config);
+
+        Assert.Equal(config, ConfigLoader.Load(ws.Paths));
+        Assert.Empty(Directory.EnumerateFiles(ws.Home, "*.tmp"));
+    }
+
+    [Fact]
+    public void ConfigWriter_rejects_an_invalid_config_with_path_issues_and_leaves_the_file_alone()
+    {
+        using var ws = new TempWorkspace();
+        var before = File.ReadAllText(ws.Paths.ConfigFile);
+        var config = new AppConfig { Language = "fr" };
+        config.Budget.TotalMinutes = 5;
+        config.ScoreWeights.Pitch = 50;
+
+        var ex = Assert.Throws<BlockedException>(() => ConfigWriter.Save(ws.Paths, config));
+
+        Assert.Contains(ex.Details, d => d.StartsWith("language: must be one of", StringComparison.Ordinal));
+        Assert.Contains(ex.Details, d => d.StartsWith("budget.totalMinutes: must be 10-120", StringComparison.Ordinal));
+        Assert.Contains(ex.Details, d => d.StartsWith("scoreWeights.pitch: ", StringComparison.Ordinal));
+        Assert.Equal(before, File.ReadAllText(ws.Paths.ConfigFile));
+    }
+
+    [Fact]
+    public void ConfigWriter_rejects_a_null_voice_section()
+    {
+        using var ws = new TempWorkspace();
+        var config = new AppConfig { Voice = null! };
+
+        var ex = Assert.Throws<BlockedException>(() => ConfigWriter.Save(ws.Paths, config));
+
+        Assert.Contains("voice: must be an object", ex.Details);
+    }
+
+    [Fact]
+    public void DoctorChecks_cover_runtime_workspace_config_cv_rubric_and_sessions()
+    {
+        using var ws = new TempWorkspace();
+
+        var checks = DoctorChecks.All(ws.Paths);
+
+        Assert.Equal(["dotnet", "workspace", "config", "cv", "rubric", "sessions"], checks.Select(c => c.Name));
+        Assert.False(checks.Single(c => c.Name == "cv").Ok);
+        Assert.All(checks.Where(c => c.Name != "cv"), c => Assert.True(c.Ok, c.Message));
+    }
 }

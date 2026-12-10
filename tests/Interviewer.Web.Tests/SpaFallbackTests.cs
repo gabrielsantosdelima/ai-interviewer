@@ -16,9 +16,12 @@ public sealed class SpaFallbackTests : IAsyncLifetime
         var webRoot = Path.Combine(_root, "wwwroot");
         Directory.CreateDirectory(webRoot);
         await File.WriteAllTextAsync(Path.Combine(webRoot, "index.html"), IndexHtml);
-        _app = WebApp.Build(["--webroot", webRoot], b => b.WebHost.UseTestServer());
+        _app = WebApp.Build(["--webroot", webRoot, "--home", Path.Combine(_root, "me")], b => b.WebHost.UseTestServer());
         await _app.StartAsync();
         _client = _app.GetTestClient();
+        _client.BaseAddress = new Uri("http://127.0.0.1:5080");
+        _client.DefaultRequestHeaders.Add("Origin", "http://127.0.0.1:5080");
+        _client.DefaultRequestHeaders.Add("X-Interviewer", "1");
     }
 
     public async ValueTask DisposeAsync()

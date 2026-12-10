@@ -114,4 +114,20 @@ public class ConfigSchemaTests
         Assert.Equal(Names(Schema().GetProperty("properties")).Order(), Names(doc.RootElement).Order());
         Assert.Equal(new AppConfig(), ConfigLoader.Parse(json, "scaffold/config.json"));
     }
+
+    [Fact]
+    public void Voice_section_matches_the_record_and_the_defaults()
+    {
+        var voice = Schema().GetProperty("properties").GetProperty("voice");
+        var props = voice.GetProperty("properties");
+        var defaults = new VoiceConfig();
+
+        Assert.False(voice.GetProperty("additionalProperties").GetBoolean());
+        Assert.Equal(PropertyNames(typeof(VoiceConfig)).Order(), Names(props).Order());
+        Assert.Equal(defaults.Enabled, props.GetProperty("enabled").GetProperty("default").GetBoolean());
+        Assert.Equal(defaults.SpeakQuestions, props.GetProperty("speakQuestions").GetProperty("default").GetBoolean());
+        Assert.Equal(defaults.CloudSpeechConsent, props.GetProperty("cloudSpeechConsent").GetProperty("default").GetBoolean());
+        Assert.All(props.EnumerateObject(), p => Assert.Equal("boolean", p.Value.GetProperty("type").GetString()));
+        Assert.False(voice.TryGetProperty("required", out _), "voice is optional and so is every field in it");
+    }
 }

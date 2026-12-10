@@ -1,38 +1,85 @@
-using Microsoft.AspNetCore.Builder;
+using System.Globalization;
+using System.Net;
+using Interviewer.Core.Evaluation;
+using Interviewer.Core.Reports;
+using Interviewer.Core.Sessions;
+using Interviewer.Core.Workspace;
+using Interviewer.Web.Endpoints;
+using Interviewer.Web.Errors;
+using Interviewer.Web.Http;
+using Interviewer.Web.Security;
+using Interviewer.Web.Sessions;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
 
 namespace Interviewer.Web;
 
 public static class WebApp
 {
-    public const string DefaultUrl = "http://127.0.0.1:5080";
+    public const string RepoMarker = "ai-interviewer.slnx";
 
-    /// <summary>Builds the web application. Tests pass <paramref name="configure"/> to override services or settings.</summary>
-    public static WebApplication Build(string[] args, Action<WebApplicationBuilder>? configure = null)
+    /// <summary>
+    /// Builds the web application: loopback only, one workspace, the Core services and the API. Tests pass
+    /// <paramref name="configure"/> to adjust the host (for example the test server) and <paramref name="overrides"/> to
+    /// replace services (clock, fakes) after the defaults are registered.
+    /// </summary>
+    public static WebApplication Build(
+        string[] args,
+        Action<WebApplicationBuilder>? configure = null,
+        Action<IServiceCollection>? overrides = null)
     {
         var builder = WebApplication.CreateBuilder(args);
         configure?.Invoke(builder);
 
-        // Loopback only: any configured URL (ASPNETCORE_URLS, DOTNET_URLS, --urls) must be loopback, else fail fast.
-        var configured = builder.Configuration["urls"];
-        if (string.IsNullOrWhiteSpace(configured))
+        var port = ResolvePort(builder.Configuration["port"]);
+        var cwd = Directory.GetCurrentDirectory();
+        var options = new WebOptions(
+            WorkspaceLocator.ResolveHome(builder.Configuration["home"], Environment.GetEnvironmentVariable, cwd),
+            FindRepoRoot(cwd) ?? FindRepoRoot(AppContext.BaseDirectory),
+            port,
+            builder.Environment.IsDevelopment());
+
+        // Loopback only, on the chosen port: ASPNETCORE_URLS, --urls and Kestrel configuration cannot move it.
+        builder.WebHost.ConfigureKestrel(kestrel =>
         {
-            builder.WebHost.UseUrls(DefaultUrl);
-        }
-        else
-        {
-            foreach (var url in configured.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                if (!IsLoopback(url))
-                {
-                    throw new InvalidOperationException($"Refusing to listen on non-loopback URL '{url}'. Only 127.0.0.1, localhost and [::1] are allowed.");
-                }
-            }
-        }
+            kestrel.AddServerHeader = false;
+            kestrel.Limits.MaxRequestBodySize = RequestBody.UploadLimit;
+            kestrel.Listen(IPAddress.Loopback, port);
+        });
+        builder.WebHost.UseSetting(WebHostDefaults.ServerUrlsKey, string.Empty);
+        builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
+
+        var paths = new WorkspacePaths(options.Home);
+        builder.Services.AddSingleton(options);
+        builder.Services.AddSingleton(paths);
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton(sp => new SessionService(paths, sp.GetRequiredService<TimeProvider>()));
+        builder.Services.AddSingleton(sp => new EvaluationService(paths, sp.GetRequiredService<TimeProvider>()));
+        builder.Services.AddSingleton(sp => new ReportService(paths, sp.GetRequiredService<TimeProvider>()));
+        builder.Services.AddSingleton(new HistoryService(paths));
+        builder.Services.AddSingleton<SessionLocks>();
+        overrides?.Invoke(builder.Services);
 
         var app = builder.Build();
+        app.Lifetime.ApplicationStarted.Register(() => EnsureLoopback(app));
 
-        app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
-        app.Map("/api/{**rest}", () => Results.NotFound());
+        app.UseMiddleware<LocalOnlyMiddleware>();
+        app.UseMiddleware<ErrorMiddleware>();
+
+        var api = app.MapGroup("/api");
+        WorkspaceEndpoints.Map(api);
+        ConfigEndpoints.Map(api);
+        CvEndpoints.Map(api);
+        SessionEndpoints.Map(api);
+        TurnEndpoints.Map(api);
+        EvaluationEndpoints.Map(api);
+        HistoryEndpoints.Map(api);
+        api.Map("/{**rest}", (HttpContext context) =>
+            ProblemMapper.ToResult(ProblemMapper.Build(
+                StatusCodes.Status404NotFound,
+                "not_found",
+                $"no such endpoint: {context.Request.Method} {context.Request.Path}",
+                Core.ExitCodes.Error)));
 
         app.UseDefaultFiles();
         app.UseStaticFiles();
@@ -41,9 +88,45 @@ public static class WebApp
         return app;
     }
 
-    private static bool IsLoopback(string url)
+    /// <summary>--port, 1024-65535; the default is 5080.</summary>
+    internal static int ResolvePort(string? text)
     {
-        var candidate = url.Replace("*", "0.0.0.0", StringComparison.Ordinal).Replace("+", "0.0.0.0", StringComparison.Ordinal);
-        return Uri.TryCreate(candidate, UriKind.Absolute, out var uri) && uri.IsLoopback;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return WebOptions.DefaultPort;
+        }
+
+        if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var port) || port is < WebOptions.MinPort or > WebOptions.MaxPort)
+        {
+            throw new InvalidOperationException($"--port must be a number from {WebOptions.MinPort} to {WebOptions.MaxPort} (got '{text}')");
+        }
+
+        return port;
+    }
+
+    /// <summary>The first folder from <paramref name="start"/> upwards that holds ai-interviewer.slnx, or null.</summary>
+    internal static string? FindRepoRoot(string start)
+    {
+        for (var dir = new DirectoryInfo(start); dir is not null; dir = dir.Parent)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, RepoMarker)))
+            {
+                return dir.FullName;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Defense in depth: if the server ended up on a non-loopback address, stop instead of serving.</summary>
+    private static void EnsureLoopback(WebApplication app)
+    {
+        var addresses = app.Services.GetService<IServer>()?.Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
+        var offending = addresses.FirstOrDefault(a => !Uri.TryCreate(a, UriKind.Absolute, out var uri) || !uri.IsLoopback);
+        if (offending is not null)
+        {
+            app.Logger.LogCritical("Refusing to serve on non-loopback address {Address}", offending);
+            app.Lifetime.StopApplication();
+        }
     }
 }

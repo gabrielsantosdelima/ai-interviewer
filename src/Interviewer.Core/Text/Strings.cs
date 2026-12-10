@@ -57,6 +57,9 @@ public static class Strings
         ["alert_stopped"] = ("stopped by the candidate", "encerrada pelo candidato"),
         ["alert_skipped"] = ("skipped questions", "perguntas puladas"),
         ["alert_abandoned"] = ("session abandoned", "sessão abandonada"),
+        ["alert_voice_edited"] = (
+            "Pitch answered by voice; the candidate edited the transcript before submitting.",
+            "Pitch respondido por voz; o candidato editou a transcrição antes de enviar."),
     };
 
     public static string Get(string key, string language)

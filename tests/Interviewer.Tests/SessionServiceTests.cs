@@ -1153,4 +1153,157 @@ public class SessionServiceTests
         Assert.Contains(file, ex.Message, StringComparison.Ordinal);
         Assert.Equal("{ not json", File.ReadAllText(file));
     }
+
+    // ---------- voice (spoken pitch answers) ----------
+
+    private const string RawSpeech = "i am a backend engineer with eight years of experience";
+
+    private static VoiceCapture Voice(string raw = RawSpeech, int seconds = 42, string engine = "web-speech") => new(raw, seconds, engine);
+
+    private static (SessionKit Kit, Session Session) PitchAsked()
+    {
+        var kit = new SessionKit();
+        var s = kit.NewSession();
+        kit.Service.Ask(s.Id, new AskRequest(TurnPhase.Pitch, SessionKit.PitchQuestion));
+        return (kit, s);
+    }
+
+    [Fact]
+    public void Voice_answer_records_the_metadata_and_edited_is_false_when_the_text_matches_the_raw_transcript()
+    {
+        var (kit, s) = PitchAsked();
+        using (kit)
+        {
+            var result = kit.Service.Answer(s.Id, "p1", "  " + RawSpeech + "\r\n", skip: false, Voice(RawSpeech));
+
+            Assert.Equal(new TurnVoice(RawSpeech, 42, "web-speech", Edited: false), result.Turn.Voice);
+            Assert.Equal(RawSpeech, result.Turn.Answer);
+            Assert.Equal(result.Turn, kit.Store.LoadTranscript(s.Id).Single());
+        }
+    }
+
+    [Fact]
+    public void Voice_answer_is_edited_when_the_confirmed_text_differs_from_the_raw_transcript()
+    {
+        var (kit, s) = PitchAsked();
+        using (kit)
+        {
+            var result = kit.Service.Answer(s.Id, "p1", "I am a backend engineer with eight years of experience.", skip: false, Voice(RawSpeech));
+
+            Assert.True(result.Turn.Voice!.Edited);
+            Assert.Equal(RawSpeech, result.Turn.Voice.RawTranscript);
+        }
+    }
+
+    [Fact]
+    public void Voice_raw_transcript_is_stored_normalized_like_answers()
+    {
+        var (kit, s) = PitchAsked();
+        using (kit)
+        {
+            var result = kit.Service.Answer(s.Id, "p1", "line one\nline two", skip: false, Voice("  line one\r\nline two  "));
+
+            Assert.Equal("line one\nline two", result.Turn.Voice!.RawTranscript);
+            Assert.False(result.Turn.Voice.Edited);
+        }
+    }
+
+    [Fact]
+    public void Voice_is_only_valid_for_the_pitch_turn()
+    {
+        using var kit = new SessionKit();
+        var s = kit.InterviewReady();
+        kit.AskQ(s.Id);
+
+        kit.AssertBlocked(() => kit.Service.Answer(s.Id, "q1", "text", skip: false, Voice()), "only accepted for the pitch");
+    }
+
+    [Fact]
+    public void Voice_with_skip_is_a_usage_error_and_changes_nothing()
+    {
+        var (kit, s) = PitchAsked();
+        using (kit)
+        {
+            kit.AssertUnchanged(() => Assert.Throws<UsageException>(() => kit.Service.Answer(s.Id, "p1", null, skip: true, Voice())));
+        }
+    }
+
+    [Theory]
+    [InlineData("", 10, "web-speech", "rawTranscript is empty")]
+    [InlineData("   ", 10, "web-speech", "rawTranscript is empty")]
+    [InlineData("text", 0, "web-speech", "audioSeconds must be 1-300")]
+    [InlineData("text", 301, "web-speech", "audioSeconds must be 1-300")]
+    [InlineData("text", -4, "web-speech", "audioSeconds must be 1-300")]
+    [InlineData("text", 10, "whisper", "engine must be 'web-speech'")]
+    [InlineData("text", 10, "", "engine must be 'web-speech'")]
+    public void Invalid_voice_metadata_is_blocked_and_nothing_is_recorded(string raw, int seconds, string engine, string message)
+    {
+        var (kit, s) = PitchAsked();
+        using (kit)
+        {
+            kit.AssertBlocked(() => kit.Service.Answer(s.Id, "p1", "text", skip: false, Voice(raw, seconds, engine)), message);
+
+            Assert.True(kit.Store.LoadTranscript(s.Id).Single().IsOpen);
+        }
+    }
+
+    [Fact]
+    public void Voice_raw_transcript_over_20000_characters_is_blocked()
+    {
+        var (kit, s) = PitchAsked();
+        using (kit)
+        {
+            kit.AssertBlocked(() => kit.Service.Answer(s.Id, "p1", "text", skip: false, Voice(new string('a', SessionService.MaxAnswerChars + 1))), "too long");
+            Assert.Equal(SessionService.MaxAnswerChars, kit.Service.Answer(s.Id, "p1", "text", skip: false, Voice(new string('a', SessionService.MaxAnswerChars))).Turn.Voice!.RawTranscript.Length);
+        }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(300)]
+    public void Voice_seconds_bounds_are_inclusive(int seconds)
+    {
+        var (kit, s) = PitchAsked();
+        using (kit)
+        {
+            Assert.Equal(seconds, kit.Service.Answer(s.Id, "p1", "text", skip: false, Voice("text", seconds)).Turn.Voice!.AudioSeconds);
+        }
+    }
+
+    [Fact]
+    public void Typed_answers_have_no_voice_and_the_stored_transcript_is_byte_identical_to_the_v1_format()
+    {
+        using var kit = new SessionKit();
+        var s = kit.PitchAnswered();
+
+        var json = File.ReadAllText(kit.Store.FilePath(s.Id, "transcript.json"));
+
+        Assert.DoesNotContain("voice", json, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(kit.Store.LoadTranscript(s.Id).Single().Voice);
+        var v1 = "[\n  {\n    \"id\": \"p1\",\n    \"phase\": \"pitch\",\n    \"seq\": 1,\n    \"kind\": \"pitch\",\n    \"question\": \"Tell me about yourself.\",\n    \"topic\": null,\n    \"difficulty\": null,\n    \"followUpOf\": null,\n    \"askedAt\": \"2026-12-09T14:30:00.000Z\",\n    \"answer\": \"I am a backend engineer with eight years of experience.\",\n    \"answeredAt\": \"2026-12-09T14:30:00.000Z\",\n    \"skipped\": false\n  }\n]\n";
+        Assert.Equal(v1, json);
+    }
+
+    [Fact]
+    public void A_transcript_written_before_voice_existed_loads_and_a_voice_turn_round_trips()
+    {
+        var (kit, s) = PitchAsked();
+        using (kit)
+        {
+            kit.Service.Answer(s.Id, "p1", "text", skip: false, Voice("text", 12));
+
+            var json = File.ReadAllText(kit.Store.FilePath(s.Id, "transcript.json"));
+
+            Assert.Contains("\"voice\": {", json, StringComparison.Ordinal);
+            Assert.Contains("\"edited\": false", json, StringComparison.Ordinal);
+            Assert.Equal(new TurnVoice("text", 12, "web-speech", false), kit.Store.LoadTranscript(s.Id).Single().Voice);
+        }
+    }
+
+    [Theory]
+    [InlineData("en", "Tell me about yourself, your experience and the projects you have worked on, briefly.")]
+    [InlineData("pt-BR", "Fale sobre você, suas experiências e projetos que já atuou de forma resumida.")]
+    [InlineData("fr", "Tell me about yourself, your experience and the projects you have worked on, briefly.")]
+    public void Pitch_question_depends_only_on_the_language(string language, string expected) =>
+        Assert.Equal(expected, PitchQuestion.For(language));
 }

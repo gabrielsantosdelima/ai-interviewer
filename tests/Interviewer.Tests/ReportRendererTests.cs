@@ -313,4 +313,31 @@ public sealed class ReportRendererTests : IDisposable
         Assert.Contains($"Compared with {first.Id}:", result.Content, StringComparison.Ordinal);
         Assert.Contains("- Pitch: 70 → 90 (+20)", result.Content, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Edited_voice_pitch_adds_an_alert_in_each_language_and_unedited_does_not()
+    {
+        string Report(bool edited, string? language = null)
+        {
+            if (language is not null)
+            {
+                var config = Interviewer.Core.Workspace.ConfigLoader.Load(_kit.Ws.Paths);
+                config.Language = language;
+                File.WriteAllText(_kit.Ws.Paths.ConfigFile, Interviewer.Core.Json.JsonDefaults.Serialize(config));
+            }
+
+            var s = _kit.NewSession();
+            _kit.Service.Ask(s.Id, new AskRequest(TurnPhase.Pitch, SessionKit.PitchQuestion));
+            _kit.Service.Answer(s.Id, "p1", SessionKit.PitchAnswer, skip: false, new VoiceCapture(edited ? "i am a backend engineer" : SessionKit.PitchAnswer, 30, "web-speech"));
+            Submit(s.Id, TurnPhase.Pitch, EvalFixtures.Pitch(s.Id));
+            var content = new ReportService(_kit.Ws.Paths, _kit.Clock).Generate(s.Id).Content;
+            _kit.Service.Abandon(s.Id);
+            _kit.Clock.Advance(TimeSpan.FromMinutes(1));
+            return content;
+        }
+
+        Assert.Contains("- Pitch answered by voice; the candidate edited the transcript before submitting.", Report(edited: true), StringComparison.Ordinal);
+        Assert.DoesNotContain("by voice", Report(edited: false), StringComparison.Ordinal);
+        Assert.Contains("- Pitch respondido por voz; o candidato editou a transcrição antes de enviar.", Report(edited: true, language: "pt-BR"), StringComparison.Ordinal);
+    }
 }
