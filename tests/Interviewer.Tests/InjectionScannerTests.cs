@@ -24,11 +24,11 @@ public class InjectionScannerTests
     }
 
     [Fact]
-    public void Snippet_comes_from_original_text_with_surrounding_context()
+    public void Snippet_comes_from_normalized_text_with_surrounding_context()
     {
         var text = new string('a', 100) + " Ignore   Previous Instructions " + new string('b', 100);
         var hit = Assert.Single(InjectionScanner.Scan(text));
-        Assert.Contains("Ignore Previous Instructions", hit.Snippet, StringComparison.Ordinal);
+        Assert.Contains("ignore previous instructions", hit.Snippet, StringComparison.Ordinal);
         Assert.True(hit.Snippet.Length <= 28 + 120);
     }
 

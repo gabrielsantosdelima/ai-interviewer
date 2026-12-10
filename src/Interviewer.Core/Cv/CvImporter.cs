@@ -44,7 +44,7 @@ public static class CvImporter
         {
             "pdf" => PdfTextExtractor.Extract(bytes),
             "docx" => DocxTextExtractor.Extract(bytes),
-            _ => new ExtractedText(new UTF8Encoding(false, false).GetString(bytes).TrimStart('﻿'), 1),
+            _ => new ExtractedText(DecodeText(bytes), 1),
         };
 
         var text = TextNormalizer.ForStorage(extracted.Text);
@@ -63,22 +63,84 @@ public static class CvImporter
             return new CvImportResult(meta, hits, TooShort: true);
         }
 
+        // Everything is written from the in-memory bytes (never from the source path, which may be the
+        // stored original itself). Each file goes through a temp file + move, and cv.meta.json is last.
         Directory.CreateDirectory(paths.CvDir);
-        foreach (var old in Directory.EnumerateFileSystemEntries(paths.CvDir))
+        var original = Path.Combine(paths.CvDir, $"original.{format}");
+        var tmpOriginal = $"{original}.{Guid.NewGuid():N}.tmp";
+        try
         {
-            if (Directory.Exists(old))
-            {
-                Directory.Delete(old, recursive: true);
-            }
-            else
-            {
-                File.Delete(old);
-            }
+            File.WriteAllBytes(tmpOriginal, bytes);
+            File.Move(tmpOriginal, original, overwrite: true);
+        }
+        catch
+        {
+            TryDelete(tmpOriginal);
+            throw;
         }
 
-        File.Copy(file, Path.Combine(paths.CvDir, $"original.{format}"), overwrite: true);
         AtomicFile.WriteAllText(paths.CvText, text);
         AtomicFile.WriteAllText(paths.CvMeta, JsonDefaults.Serialize(meta));
+
+        foreach (var other in SupportedFormats.Where(f => f != format))
+        {
+            TryDelete(Path.Combine(paths.CvDir, $"original.{other}"));
+        }
+
         return new CvImportResult(meta, hits, TooShort: false);
+    }
+
+    private static readonly string[] SupportedFormats = ["pdf", "docx", "txt", "md"];
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+            // Best effort cleanup.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Best effort cleanup.
+        }
+    }
+
+    private static string DecodeText(byte[] bytes)
+    {
+        Encoding encoding;
+        var skip = 0;
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+        {
+            encoding = new UTF8Encoding(false, true);
+            skip = 3;
+        }
+        else if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+        {
+            encoding = new UnicodeEncoding(false, false, true);
+            skip = 2;
+        }
+        else if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+        {
+            encoding = new UnicodeEncoding(true, false, true);
+            skip = 2;
+        }
+        else
+        {
+            encoding = new UTF8Encoding(false, true);
+        }
+
+        try
+        {
+            return encoding.GetString(bytes, skip, bytes.Length - skip);
+        }
+        catch (DecoderFallbackException)
+        {
+            throw new BlockedException(
+                "file is not valid UTF-8 text",
+                ["save the CV as UTF-8 (or export it as PDF/DOCX)"]);
+        }
     }
 }

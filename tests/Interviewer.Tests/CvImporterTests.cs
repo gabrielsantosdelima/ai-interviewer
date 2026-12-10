@@ -60,6 +60,96 @@ public class CvImporterTests
     }
 
     [Fact]
+    public void Reimporting_the_stored_original_works()
+    {
+        using var ws = new TempWorkspace();
+        Import(ws, Write(ws, "cv.md", Bytes("md")));
+        var stored = Path.Combine(ws.Paths.CvDir, "original.md");
+
+        var result = Import(ws, stored);
+
+        Assert.False(result.TooShort);
+        Assert.True(File.Exists(stored));
+        Assert.Contains("Kafka", File.ReadAllText(ws.Paths.CvText), StringComparison.Ordinal);
+        Assert.Equal("original.md", result.Meta.SourceName);
+        Assert.Empty(Directory.GetFiles(ws.Paths.CvDir, "*.tmp"));
+        Assert.Empty(Directory.GetFiles(ws.Paths.Home, "*.tmp"));
+    }
+
+    [Fact]
+    public void Failed_extraction_leaves_existing_cv_untouched()
+    {
+        using var ws = new TempWorkspace();
+        Import(ws, Write(ws, "good.txt", Bytes("txt")));
+        var text = File.ReadAllText(ws.Paths.CvText);
+        var meta = File.ReadAllText(ws.Paths.CvMeta);
+
+        Assert.Throws<InterviewerException>(() => Import(ws, Write(ws, "bad.pdf", [1, 2, 3, 4, 5, 6])));
+
+        Assert.Equal(text, File.ReadAllText(ws.Paths.CvText));
+        Assert.Equal(meta, File.ReadAllText(ws.Paths.CvMeta));
+        Assert.Equal(["original.txt"], Directory.GetFiles(ws.Paths.CvDir).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void Utf16_bom_text_is_decoded()
+    {
+        using var ws = new TempWorkspace();
+        foreach (var encoding in new System.Text.Encoding[] { new System.Text.UnicodeEncoding(false, true), new System.Text.UnicodeEncoding(true, true) })
+        {
+            var bytes = encoding.GetPreamble().Concat(encoding.GetBytes(Fixtures.CvText)).ToArray();
+            Import(ws, Write(ws, "u16.txt", bytes));
+            Assert.Contains("Kafka", File.ReadAllText(ws.Paths.CvText), StringComparison.Ordinal);
+            Assert.DoesNotContain('�', File.ReadAllText(ws.Paths.CvText));
+        }
+    }
+
+    [Fact]
+    public void Invalid_utf8_text_is_blocked_and_writes_nothing()
+    {
+        using var ws = new TempWorkspace();
+        var bytes = System.Text.Encoding.Latin1.GetBytes(Fixtures.CvText + " experiência em integração");
+
+        var ex = Assert.Throws<BlockedException>(() => Import(ws, Write(ws, "latin1.txt", bytes)));
+
+        Assert.Equal(ExitCodes.Blocked, ex.ExitCode);
+        Assert.Contains("not valid UTF-8", ex.Message, StringComparison.Ordinal);
+        Assert.False(File.Exists(ws.Paths.CvText));
+    }
+
+    [Fact]
+    public void Upper_case_pdf_extension_is_accepted()
+    {
+        using var ws = new TempWorkspace();
+        var result = Import(ws, Write(ws, "CV.PDF", Bytes("pdf")));
+        Assert.Equal("pdf", result.Meta.Format);
+        Assert.True(File.Exists(Path.Combine(ws.Paths.CvDir, "original.pdf")));
+    }
+
+    [Fact]
+    public void Multi_page_pdf_records_page_count()
+    {
+        using var ws = new TempWorkspace();
+        var result = Import(ws, Write(ws, "multi.pdf", Fixtures.BuildPdf(Fixtures.CvText, Fixtures.CvText, Fixtures.CvText)));
+        Assert.Equal(3, result.Meta.Pages);
+        using var meta = JsonDocument.Parse(File.ReadAllText(ws.Paths.CvMeta));
+        Assert.Equal(3, meta.RootElement.GetProperty("pages").GetInt32());
+    }
+
+    [Fact]
+    public void Imported_at_is_iso_8601_utc_and_round_trips()
+    {
+        using var ws = new TempWorkspace();
+        Import(ws, Write(ws, "cv.md", Bytes("md")));
+        using var meta = JsonDocument.Parse(File.ReadAllText(ws.Paths.CvMeta));
+        var value = meta.RootElement.GetProperty("importedAt").GetString()!;
+        Assert.Matches(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$", value);
+        var parsed = DateTimeOffset.Parse(value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind);
+        Assert.Equal(TimeSpan.Zero, parsed.Offset);
+        Assert.Equal(value, parsed.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    [Fact]
     public void Too_short_text_overwrites_nothing()
     {
         using var ws = new TempWorkspace();

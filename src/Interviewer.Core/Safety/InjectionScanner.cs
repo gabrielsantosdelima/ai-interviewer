@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Interviewer.Core.Text;
 
 namespace Interviewer.Core.Safety;
@@ -6,7 +5,7 @@ namespace Interviewer.Core.Safety;
 public sealed record InjectionHit(string Term, string Snippet);
 
 /// <summary>Flags text that tries to instruct the model (CV, JD, extras). Fixed en + pt-BR term list.</summary>
-public static partial class InjectionScanner
+public static class InjectionScanner
 {
     private const int SnippetRadius = 60;
 
@@ -43,10 +42,9 @@ public static partial class InjectionScanner
     public static IReadOnlyList<InjectionHit> Scan(string text)
     {
         var norm = TextNormalizer.ForMatch(text);
-        // Snippets come from the original text (whitespace collapsed). If normalization changed the
-        // length (NFKC, case mapping), offsets no longer line up, so the normalized text is used instead.
-        var collapsed = Whitespace().Replace(text, " ").Trim();
-        var source = collapsed.Length == norm.Length ? collapsed : norm;
+        // Snippets always come from the normalized text (lower-cased, NFKC, whitespace collapsed), so
+        // offsets are exact; the cost is that the snippet loses the original case.
+        var source = norm;
 
         var found = new List<(int Index, InjectionHit Hit)>();
         foreach (var term in Terms)
@@ -69,7 +67,4 @@ public static partial class InjectionScanner
 
         return [.. found.OrderBy(f => f.Index).Select(f => f.Hit)];
     }
-
-    [GeneratedRegex(@"\s+")]
-    private static partial Regex Whitespace();
 }
