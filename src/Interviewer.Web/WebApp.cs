@@ -10,13 +10,24 @@ public static class WebApp
     public static WebApplication Build(string[] args, Action<WebApplicationBuilder>? configure = null)
     {
         var builder = WebApplication.CreateBuilder(args);
-        // Loopback only; an explicit --urls argument or ASPNETCORE_URLS (tests) still wins.
-        if (string.IsNullOrEmpty(builder.Configuration["urls"]))
+        configure?.Invoke(builder);
+
+        // Loopback only: any configured URL (ASPNETCORE_URLS, DOTNET_URLS, --urls) must be loopback, else fail fast.
+        var configured = builder.Configuration["urls"];
+        if (string.IsNullOrWhiteSpace(configured))
         {
             builder.WebHost.UseUrls(DefaultUrl);
         }
-
-        configure?.Invoke(builder);
+        else
+        {
+            foreach (var url in configured.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!IsLoopback(url))
+                {
+                    throw new InvalidOperationException($"Refusing to listen on non-loopback URL '{url}'. Only 127.0.0.1, localhost and [::1] are allowed.");
+                }
+            }
+        }
 
         var app = builder.Build();
 
@@ -28,5 +39,11 @@ public static class WebApp
         app.MapFallbackToFile("index.html");
 
         return app;
+    }
+
+    private static bool IsLoopback(string url)
+    {
+        var candidate = url.Replace("*", "0.0.0.0", StringComparison.Ordinal).Replace("+", "0.0.0.0", StringComparison.Ordinal);
+        return Uri.TryCreate(candidate, UriKind.Absolute, out var uri) && uri.IsLoopback;
     }
 }
