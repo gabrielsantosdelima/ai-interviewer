@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "language": "en",
+  "budget": {
+    "totalMinutes": 30,
+    "feedbackReserveMinutes": 3,
+    "minQuestions": 20,
+    "maxQuestions": 30,
+    "defaultSecondsPerQuestion": 50
+  },
+  "scoreWeights": { "pitch": 20, "interview": 80 }
+}
