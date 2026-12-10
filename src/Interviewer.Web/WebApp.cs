@@ -39,6 +39,9 @@ public static class WebApp
             port,
             builder.Environment.IsDevelopment());
 
+        // Read before the setting below clears it.
+        var urlsRequested = UrlsRequested(builder.Configuration, Environment.GetEnvironmentVariable);
+
         // Loopback only, on the chosen port: ASPNETCORE_URLS, --urls and Kestrel configuration cannot move it.
         builder.WebHost.ConfigureKestrel(kestrel =>
         {
@@ -61,6 +64,13 @@ public static class WebApp
         overrides?.Invoke(builder.Services);
 
         var app = builder.Build();
+        if (urlsRequested)
+        {
+            app.Logger.LogInformation(
+                "urls / ASPNETCORE_URLS / DOTNET_URLS are ignored: the host listens on {Address} only (use --port to change the port)",
+                $"{IPAddress.Loopback}:{port}");
+        }
+
         app.Lifetime.ApplicationStarted.Register(() => EnsureLoopback(app));
 
         app.UseMiddleware<LocalOnlyMiddleware>();
@@ -87,6 +97,12 @@ public static class WebApp
 
         return app;
     }
+
+    /// <summary>True when --urls, ASPNETCORE_URLS or DOTNET_URLS ask for an address the host will not honor.</summary>
+    internal static bool UrlsRequested(IConfiguration configuration, Func<string, string?> environment) =>
+        !string.IsNullOrWhiteSpace(configuration["urls"])
+        || !string.IsNullOrWhiteSpace(environment("ASPNETCORE_URLS"))
+        || !string.IsNullOrWhiteSpace(environment("DOTNET_URLS"));
 
     /// <summary>--port, 1024-65535; the default is 5080.</summary>
     internal static int ResolvePort(string? text)

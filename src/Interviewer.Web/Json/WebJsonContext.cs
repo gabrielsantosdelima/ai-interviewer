@@ -25,7 +25,7 @@ namespace Interviewer.Web.Json;
 [JsonSerializable(typeof(TextRequest))]
 [JsonSerializable(typeof(CreateSessionRequest))]
 [JsonSerializable(typeof(IReadOnlyList<SessionSummary>))]
-[JsonSerializable(typeof(SessionShowReport))]
+[JsonSerializable(typeof(SessionState))]
 [JsonSerializable(typeof(SessionEnvelope))]
 [JsonSerializable(typeof(DocResponse))]
 [JsonSerializable(typeof(IReadOnlyList<Turn>))]

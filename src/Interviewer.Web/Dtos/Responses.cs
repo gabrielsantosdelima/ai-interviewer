@@ -21,7 +21,10 @@ public sealed record DocResponse(int Chars, bool Short, IReadOnlyList<InjectionH
 
 public sealed record TurnEnvelope(Turn Turn);
 
-public sealed record AnswerResponse(Turn Turn, int Words, int Seconds, BudgetStatus Budget);
+public sealed record AnswerResponse(Turn Turn, int Words, int Seconds, BudgetView Budget);
+
+/// <summary>A session with its budget as the browser may see it (<c>{session, budget}</c>).</summary>
+public sealed record SessionState(Session Session, BudgetView Budget);
 
 /// <summary>Name and weight of one rubric criterion, in the language of the session.</summary>
 public sealed record CriterionInfo(string Id, string Name, int Weight);

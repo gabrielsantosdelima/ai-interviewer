@@ -21,7 +21,7 @@ public static class SessionEndpoints
 
         api.MapGet("/sessions/current", (SessionService sessions) =>
             sessions.Current() is { } current
-                ? Api.Ok(new SessionShowReport(current, sessions.Budget(current.Id)))
+                ? Api.Ok(new SessionState(current, Api.Budget(sessions, current.Id)))
                 : Results.NoContent());
 
         api.MapPost("/sessions", async (HttpContext context, SessionService sessions, SessionLocks locks) =>
@@ -34,13 +34,13 @@ public static class SessionEndpoints
             }
 
             var session = sessions.Create(body.Label, body.Force);
-            return Api.Created(new SessionShowReport(session, sessions.Budget(session.Id)));
+            return Api.Created(new SessionState(session, Api.Budget(sessions, session.Id)));
         });
 
         api.MapGet("/sessions/{id}", (string id, SessionService sessions) =>
         {
             Api.RequireSession(sessions, id);
-            return Api.Ok(new SessionShowReport(sessions.Get(id), sessions.Budget(id)));
+            return Api.Ok(new SessionState(sessions.Get(id), Api.Budget(sessions, id)));
         });
 
         api.MapPost("/sessions/{id}/pause", (string id, HttpContext context, SessionService sessions, SessionLocks locks) =>

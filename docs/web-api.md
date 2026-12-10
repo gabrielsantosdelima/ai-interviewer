@@ -6,6 +6,7 @@ This page is the contract of the deterministic endpoints. The interview and eval
 
 ## Rules for every request
 
+- **Address**: the host listens on `127.0.0.1` only (default port 5080, `--port` 1024-65535). `--urls`, `ASPNETCORE_URLS` and `DOTNET_URLS` are ignored; when one is set the host logs one Information line saying so (the framework may add its own "Overriding address(es)" warning).
 - **Host**: only `127.0.0.1:<port>` and `localhost:<port>` are accepted (`400 bad_host` otherwise). This blocks DNS rebinding.
 - **State-changing methods** (anything but `GET` and `HEAD`) need an `Origin` of the app itself (`http://127.0.0.1:<port>` or `http://localhost:<port>`; in Development also the Vite server on port 5173) **and** the header `X-Interviewer: 1` (`403 forbidden_origin` otherwise). A `GET` that carries a foreign `Origin` is refused too. No CORS headers are ever sent.
 - **Bodies**: JSON up to 512 KB (`413 too_large`), `Content-Type: application/json` (`415 unsupported_media_type`). Malformed JSON, a wrong type or an unknown property is `400 bad_request`, with the offending path in `issues`.
@@ -39,7 +40,7 @@ This page is the contract of the deterministic endpoints. The interview and eval
 | `POST /api/sessions/{id}/pitch/question` | Records the pitch question in the session language. Idempotent: if `p1` exists it is returned. | 201 `{turn}` (200 when it already existed) |
 | `POST /api/sessions/{id}/turns/{turnId}/answer` | Records the answer verbatim, or skips an interview turn. Body `{text?, skip, voice?}`. | `{turn, words, seconds, budget}`; `budget.verdict = stop` means the interview is over (200, not an error) |
 | `GET /api/sessions/{id}/evaluation/{phase}` | A stored evaluation (`pitch` or `interview`). | `{evaluation, score, criteria}`; not evaluated: 404 |
-| `GET /api/sessions/{id}/report` | Renders `report.md` from the stored evaluations and returns it. | `{path, content}`; no evaluation yet: 409 |
+| `GET /api/sessions/{id}/report` | Renders `report.md` from the stored evaluations, **(re)writes it** to the session folder (as `interviewer report` does, so it is never stale) and returns it. A `GET` with a side effect: idempotent, and the content only depends on the stored evaluations. | `{path, content}`; no evaluation yet: 409 |
 | `GET /api/history` | The attempts with scores and trends; read only (never writes `me/HISTORY.md`). | `{entries[], trends, unreadable[]}` |
 | `GET /api/rubric` | The scoring rubric; optional `?phase=pitch\|interview`. | the rubric, or `{version, scale, phase, criteria[]}` |
 
@@ -60,7 +61,9 @@ A spoken pitch is transcribed by the browser; the host never receives audio. The
 
 ### Shapes worth knowing
 
-- `session`, `turn`, `budget` and `evaluation` are the Core's own records (`docs/ARCHITECTURE.md`, `schemas/`).
+- `session`, `turn` and `evaluation` are the Core's own records (`docs/ARCHITECTURE.md`, `schemas/`).
+- `budget` is the Core's budget status (the `interviewer budget --json` fields) **without the hidden plan**: `uncoveredTopics` (plan topic ids) and `kindCounts` are absent from every response until the session is `done`, in line with `plan_hidden`. Once it is done they are present and match what `GET /plan` already shows, for the feedback screen. An abandoned session never shows them (its plan stays hidden). The host's judgment layer reads the full status from the Core service in process, not over HTTP.
+- A transcript turn carries `topic`, `kind` and `difficulty` (the Core's record). The API returns them as stored; the interview room must not render them while the interview runs.
 - `score` of an evaluation is the Core's breakdown: `{total, criteria: [{id, weight, score, points}]}`. `criteria` next to it names each criterion in the session language: `[{id, name, weight}]`.
 - A history entry adds, to the Core's fields, `minQuestions` and `overallDelta`, `pitchDelta`, `interviewDelta` (the change against the last earlier score, `null` when there is none). `trends` holds the scores in order as `[{id, value}]` for `overall`, `pitch` and `interview`.
 
@@ -78,16 +81,16 @@ Every error is Problem Details (RFC 9457), `Content-Type: application/problem+js
 | Cause | HTTP | `code` |
 |---|---|---|
 | Usage error: bad argument, malformed session id, unsupported format (exit 2) | 400 | `usage` |
-| A guard or phase rule failed (exit 4) | 409 | `blocked` |
-| Validation failed, with `issues` (config, extras, pasted CV) (exit 4) | 422 | `validation` |
+| A guard or phase rule failed, with no `issues` (exit 4): extras after the first interview question, answering a turn twice, an empty answer, a workspace that is not initialized... | 409 | `blocked` |
+| Validation failed, with `issues` (`PUT /config`; a CV with too little text, upload or pasted) (exit 4) | 422 | `validation` |
 | Needs a human look (exit 3) | 409 | `review` |
 | An unfinished attempt exists | 409 | `unfinished_session` |
-| The plan is requested before the session is done | 403 | `plan_hidden` |
-| Session, config, CV or endpoint does not exist | 404 | `not_found` |
+| The plan is requested before the session is done (always 403, also when there is no plan yet) | 403 | `plan_hidden` |
+| Session, config, CV, evaluation or endpoint does not exist | 404 | `not_found` |
 | The workspace cannot be read or written (exit 1); the Core's message includes the path | 500 | `workspace_error` |
 | Unexpected failure (details only in the host log) | 500 | `internal_error` |
 | Body larger than the limit | 413 | `too_large` |
-| Wrong `Content-Type` | 415 | `unsupported_media_type` |
+| Wrong `Content-Type` (JSON routes), or a CV upload that is not `multipart/form-data` | 415 | `unsupported_media_type` |
 | Malformed JSON, wrong type, unknown property, missing upload field | 400 | `bad_request` |
 | Host header not allowed | 400 | `bad_host` |
 | Origin or `X-Interviewer` header not allowed | 403 | `forbidden_origin` |

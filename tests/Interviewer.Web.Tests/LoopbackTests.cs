@@ -2,7 +2,10 @@ using System.Net;
 using System.Net.Sockets;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Interviewer.Web.Tests;
 
@@ -54,6 +57,75 @@ public class LoopbackTests
         finally
         {
             await app.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Theory]
+    [InlineData("--urls", true)]
+    [InlineData("--port", false)]
+    public async Task Startup_logs_one_information_line_when_urls_are_set_and_none_otherwise(string flag, bool expected)
+    {
+        var home = Path.Combine(Path.GetTempPath(), "iv-log-" + Guid.NewGuid().ToString("N"));
+        var logs = new ListLoggerProvider();
+        await using var app = WebApp.Build(
+            ["--home", home, flag, flag == "--urls" ? "http://127.0.0.1:6123" : "5099"],
+            builder =>
+            {
+                builder.WebHost.UseTestServer();
+                builder.Logging.AddProvider(logs);
+            });
+        await app.StartAsync(TestContext.Current.CancellationToken);
+        await app.StopAsync(TestContext.Current.CancellationToken);
+
+        var lines = logs.Messages.Where(m => m.Contains("are ignored", StringComparison.Ordinal)).ToList();
+        if (expected)
+        {
+            var line = Assert.Single(lines);
+            Assert.Contains("127.0.0.1:5080", line, StringComparison.Ordinal);
+            Assert.Contains(logs.Entries, e => e.Level == LogLevel.Information && e.Message == line);
+        }
+        else
+        {
+            Assert.Empty(lines);
+        }
+    }
+
+    [Fact]
+    public void Urls_requested_reads_the_option_and_both_environment_variables()
+    {
+        var empty = new ConfigurationBuilder().Build();
+        var withUrls = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["urls"] = "http://*:1" }).Build();
+
+        Assert.False(WebApp.UrlsRequested(empty, _ => null));
+        Assert.False(WebApp.UrlsRequested(empty, _ => "  "));
+        Assert.True(WebApp.UrlsRequested(withUrls, _ => null));
+        Assert.True(WebApp.UrlsRequested(empty, name => name == "ASPNETCORE_URLS" ? "http://0.0.0.0:1" : null));
+        Assert.True(WebApp.UrlsRequested(empty, name => name == "DOTNET_URLS" ? "http://0.0.0.0:1" : null));
+    }
+
+    private sealed class ListLoggerProvider : ILoggerProvider
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<(LogLevel Level, string Message)> _entries = new();
+
+        public IReadOnlyList<(LogLevel Level, string Message)> Entries => [.. _entries];
+
+        public IEnumerable<string> Messages => _entries.Select(e => e.Message);
+
+        public ILogger CreateLogger(string categoryName) => new Sink(_entries);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class Sink(System.Collections.Concurrent.ConcurrentQueue<(LogLevel Level, string Message)> entries) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+                entries.Enqueue((logLevel, formatter(state, exception)));
         }
     }
 

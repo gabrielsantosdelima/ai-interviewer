@@ -34,7 +34,7 @@ public static class TurnEndpoints
                 ? null
                 : new VoiceCapture(body.Voice.RawTranscript ?? string.Empty, body.Voice.AudioSeconds, body.Voice.Engine ?? string.Empty);
             var result = sessions.Answer(id, turnId, body.Text, body.Skip, voice);
-            return Api.Ok(new AnswerResponse(result.Turn, result.Words, result.Seconds, sessions.Budget(id)));
+            return Api.Ok(new AnswerResponse(result.Turn, result.Words, result.Seconds, Api.Budget(sessions, id)));
         });
     }
 }
