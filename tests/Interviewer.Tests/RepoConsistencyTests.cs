@@ -1,5 +1,7 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Interviewer.Cli;
 using Interviewer.Core.Rubric;
 using Interviewer.Core.Workspace;
 using Xunit;
@@ -10,7 +12,7 @@ namespace Interviewer.Tests;
 /// Checks that files of the repo agree with each other and with the code (spec 9). Checks about files that arrive in
 /// later phases (the tool manifest) run only once the file exists, so they start guarding the moment it is added.
 /// </summary>
-public class RepoConsistencyTests
+public partial class RepoConsistencyTests
 {
     private static readonly string Root = FindRoot();
 
@@ -102,6 +104,211 @@ public class RepoConsistencyTests
 
         Assert.Empty(offenders);
     }
+
+    // ---- Judgment layer (spec 4): the agent files must only use what the CLI really offers. ----
+
+    private static readonly string[] GlobalOptions = ["home", "version", "help"];
+
+    /// <summary>AGENTS.md, CLAUDE.md, workflows, slash commands and subagents: every file the agent follows.</summary>
+    private static IEnumerable<string> JudgmentFiles()
+    {
+        yield return "AGENTS.md";
+        yield return "CLAUDE.md";
+        foreach (var dir in new[] { "workflows", ".claude/commands", ".claude/agents" })
+        {
+            foreach (var file in Directory.EnumerateFiles(Path.Combine(Root, dir), "*.md").Order(StringComparer.Ordinal))
+            {
+                yield return Path.GetRelativePath(Root, file).Replace('\\', '/');
+            }
+        }
+    }
+
+    [Fact]
+    public void Judgment_layer_files_exist()
+    {
+        string[] expected =
+        [
+            "AGENTS.md", "CLAUDE.md", ".claude/settings.json", ".claude/agents/interview-evaluator.md",
+            "workflows/setup.md", "workflows/pitch.md", "workflows/interview.md", "workflows/feedback.md",
+            ".claude/commands/setup.md", ".claude/commands/pitch.md", ".claude/commands/interview.md",
+            ".claude/commands/feedback.md", ".claude/commands/history.md",
+        ];
+
+        var missing = expected.Where(f => !File.Exists(Path.Combine(Root, f))).ToList();
+
+        Assert.Empty(missing);
+    }
+
+    [Fact]
+    public void Every_cli_command_and_option_referenced_by_the_agent_files_exists()
+    {
+        var commands = App.Commands.ToDictionary(c => c.Path, StringComparer.Ordinal);
+        var problems = new List<string>();
+        var seen = 0;
+        foreach (var file in JudgmentFiles())
+        {
+            foreach (var line in Normalize(Read(file)).Split('\n'))
+            {
+                foreach (Match m in CliInvocation().Matches(line))
+                {
+                    seen++;
+                    var two = m.Groups[2].Success ? $"{m.Groups[1].Value} {m.Groups[2].Value}" : null;
+                    var spec = two is not null && commands.TryGetValue(two, out var s2) ? s2
+                        : commands.TryGetValue(m.Groups[1].Value, out var s1) ? s1
+                        : null;
+                    if (spec is null)
+                    {
+                        problems.Add($"{file}: unknown command `{m.Value}`");
+                        continue;
+                    }
+
+                    // Options written after the command, up to the end of the inline code span or line.
+                    var rest = line[(m.Index + m.Length)..];
+                    var end = rest.IndexOf('`', StringComparison.Ordinal);
+                    var segment = end >= 0 ? rest[..end] : rest;
+                    foreach (Match o in CliOption().Matches(segment))
+                    {
+                        var name = o.Groups[1].Value;
+                        if (!spec.Options.Any(x => x.Name == name) && !GlobalOptions.Contains(name))
+                        {
+                            problems.Add($"{file}: `{spec.Path}` has no option --{name}");
+                        }
+                    }
+                }
+            }
+        }
+
+        Assert.True(seen > 20, $"expected the agent files to reference the CLI, found {seen} invocations");
+        Assert.Empty(problems);
+    }
+
+    [Fact]
+    public void Every_cli_command_is_documented_for_the_agent()
+    {
+        var agents = Normalize(Read("AGENTS.md"));
+        var missing = App.Commands.Select(c => c.Path).Where(p => !agents.Contains($"dotnet interviewer {p}", StringComparison.Ordinal)
+            && !agents.Contains($"`{p} ", StringComparison.Ordinal)).ToList();
+
+        Assert.Empty(missing);
+    }
+
+    [Fact]
+    public void Every_slash_command_maps_to_an_existing_workflow_or_cli_command()
+    {
+        var problems = new List<string>();
+        var referencedWorkflows = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(Root, ".claude", "commands"), "*.md"))
+        {
+            var name = Path.GetFileNameWithoutExtension(file);
+            var text = Normalize(File.ReadAllText(file));
+            if (!text.StartsWith("---\n", StringComparison.Ordinal) || !FrontMatterDescription().IsMatch(text))
+            {
+                problems.Add($"{name}: missing front matter with a description");
+            }
+
+            var workflows = WorkflowReference().Matches(text).Select(m => m.Groups[1].Value).ToList();
+            referencedWorkflows.UnionWith(workflows);
+            if (workflows.Count == 0 && !CliInvocation().IsMatch(text))
+            {
+                problems.Add($"{name}: points to no workflow and no CLI command");
+            }
+
+            if (!Normalize(Read("CLAUDE.md")).Contains($"/{name}", StringComparison.Ordinal))
+            {
+                problems.Add($"{name}: not listed in CLAUDE.md");
+            }
+        }
+
+        foreach (var workflow in Directory.EnumerateFiles(Path.Combine(Root, "workflows"), "*.md").Select(Path.GetFileNameWithoutExtension))
+        {
+            if (!referencedWorkflows.Contains(workflow!))
+            {
+                problems.Add($"workflows/{workflow}.md: no slash command leads to it");
+            }
+        }
+
+        Assert.Empty(problems);
+    }
+
+    [Fact]
+    public void Every_workflow_referenced_by_the_agent_files_exists()
+    {
+        var missing = JudgmentFiles()
+            .SelectMany(f => WorkflowReference().Matches(Read(f)).Select(m => (File: f, Workflow: m.Groups[1].Value)))
+            .Where(r => !File.Exists(Path.Combine(Root, "workflows", r.Workflow + ".md")))
+            .Select(r => $"{r.File}: workflows/{r.Workflow}.md")
+            .Distinct()
+            .ToList();
+
+        Assert.Empty(missing);
+    }
+
+    [Fact]
+    public void Workflows_follow_the_common_format()
+    {
+        var problems = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(Root, "workflows"), "*.md"))
+        {
+            var name = Path.GetFileNameWithoutExtension(file);
+            var text = Normalize(File.ReadAllText(file));
+            foreach (var required in new[] { $"# Workflow: {name}\n", "\n**Goal:** ", "\n**Input:** ", "\n**Done when:** ", "\n## Steps\n", "\n1. **" })
+            {
+                if (!text.Contains(required, StringComparison.Ordinal) && !text.StartsWith(required.TrimStart('\n'), StringComparison.Ordinal))
+                {
+                    problems.Add($"{name}: missing '{required.Trim()}'");
+                }
+            }
+        }
+
+        Assert.Empty(problems);
+    }
+
+    [Fact]
+    public void Evaluator_subagent_is_declared_and_used_by_name()
+    {
+        var text = Normalize(Read(".claude/agents/interview-evaluator.md"));
+
+        Assert.StartsWith("---\nname: interview-evaluator\n", text, StringComparison.Ordinal);
+        Assert.Contains("\ntools: Read, Write, Bash\n", text, StringComparison.Ordinal);
+        Assert.Contains("--dry-run", text, StringComparison.Ordinal);
+        Assert.Contains("interview-evaluator", Read("CLAUDE.md"), StringComparison.Ordinal);
+        Assert.Contains("interview-evaluator", Read("workflows/pitch.md"), StringComparison.Ordinal);
+        Assert.Contains("interview-evaluator", Read("workflows/feedback.md"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Claude_settings_disable_ai_attribution_and_allow_the_cli()
+    {
+        using var settings = JsonDocument.Parse(Read(".claude/settings.json"));
+        var root = settings.RootElement;
+        var allow = root.GetProperty("permissions").GetProperty("allow").EnumerateArray().Select(e => e.GetString()).ToList();
+
+        Assert.False(root.GetProperty("includeCoAuthoredBy").GetBoolean());
+        Assert.Contains("Bash(dotnet interviewer:*)", allow);
+        Assert.DoesNotContain(allow, a => a is not null && (a.StartsWith("Bash(dotnet run", StringComparison.Ordinal) || a.StartsWith("Bash(dotnet pack", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void Claude_md_imports_agents_md_and_keeps_the_authorship_rule()
+    {
+        var text = Normalize(Read("CLAUDE.md"));
+
+        Assert.StartsWith("@AGENTS.md\n", text, StringComparison.Ordinal);
+        Assert.Contains("commits are authored by the maintainer only", text, StringComparison.Ordinal);
+        Assert.Contains("Never add `Co-Authored-By: Claude`", text, StringComparison.Ordinal);
+    }
+
+    [GeneratedRegex(@"dotnet interviewer ([a-z]+)(?: ([a-z]+))?", RegexOptions.CultureInvariant)]
+    private static partial Regex CliInvocation();
+
+    [GeneratedRegex(@"(?<![\w-])--([a-z][a-z-]*)", RegexOptions.CultureInvariant)]
+    private static partial Regex CliOption();
+
+    [GeneratedRegex(@"workflows/([a-z-]+)\.md", RegexOptions.CultureInvariant)]
+    private static partial Regex WorkflowReference();
+
+    [GeneratedRegex(@"^description: \S", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex FrontMatterDescription();
 
     private static IEnumerable<string> RepoFiles(string directory)
     {
