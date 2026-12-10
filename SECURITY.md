@@ -6,7 +6,7 @@ Only the latest release receives security fixes.
 
 ## Reporting a vulnerability
 
-Use GitHub private vulnerability reporting (the "Report a vulnerability" button under the repository's Security tab). Please do not open a public issue for a vulnerability, and do not include real personal data in the report. You can expect an acknowledgement and then a fix or a clear explanation.
+Use GitHub private vulnerability reporting (the "Report a vulnerability" button under the repository's Security tab). Please do not open a public issue for a vulnerability, and do not include real personal data in the report. You can expect an acknowledgement and then a fix or a clear explanation. If private reporting is unavailable, open an issue asking for a private contact channel — do not include exploit details.
 
 ## What counts
 

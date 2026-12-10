@@ -53,6 +53,7 @@ cd ai-interviewer
 ./scripts/install-tool.ps1
 dotnet interviewer init
 claude
+# then, inside Claude Code: /setup
 ```
 
 Linux and macOS:
@@ -63,6 +64,7 @@ cd ai-interviewer
 bash scripts/install-tool.sh
 dotnet interviewer init
 claude
+# then, inside Claude Code: /setup
 ```
 
 Inside Claude Code:
@@ -108,6 +110,10 @@ How the pieces fit together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Everything about you lives in `me/`, which is gitignored and never committed: your CV, the job descriptions, your answers, evaluations and reports. The CLI never makes a network request and never writes outside the workspace. The text you type goes to your Claude Code model provider like any other Claude Code conversation, so follow your own rules about what you paste. See [SECURITY.md](SECURITY.md).
 
+## Responsible use
+
+This is a practice tool. The score is a calibrated opinion based on what you typed, not a hiring verdict, and it does not predict how a real interviewer will rate you.
+
 ## Limitations
 
 - Only Claude Code is supported and tested. `AGENTS.md` follows the open convention, but other agents are out of scope for v1.
@@ -116,10 +122,6 @@ Everything about you lives in `me/`, which is gitignored and never committed: yo
 - Behavior rules in the workflows are enforced by prompts plus the CLI guards. A model can still misbehave, which is why scoring is checked by code.
 - No lock between two Claude Code windows on the same session: use one at a time.
 - The 30-minute target is a pace guide. The 20-question minimum wins, so an attempt can run past it (the report shows by how much).
-
-## Responsible use
-
-This is a practice tool. The score is a calibrated opinion based on what you typed, not a hiring verdict, and it does not predict how a real interviewer will rate you.
 
 ## Roadmap
 

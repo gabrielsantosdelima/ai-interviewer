@@ -133,7 +133,7 @@ Every criterion score, strength, improvement and possible inconsistency carries 
 
 1. A quote from an answer must name the turn and be found in that answer (not in the question, and not in a skipped turn). If it exists in another answer, the message says so.
 2. Quotes from the CV, JD or extras must be found in the session's own copy of that file.
-3. A quote needs at least 15 meaningful characters. ` ... ` elides parts of the same text, in order.
+3. A quote needs at least 15 meaningful characters in total and at most 500 characters. ` ... ` elides parts of the same text: the fragments must appear in order within one source, each fragment needs at least 8 meaningful characters and must start and end on word boundaries, and a quote may have at most 3 elisions.
 4. A possible inconsistency needs two pieces of evidence, at least one from an answer, and a clarifying question.
 5. Unknown fields are rejected, so the agent cannot send a `total`; the CLI computes it.
 

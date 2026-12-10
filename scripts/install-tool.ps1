@@ -64,7 +64,7 @@ try {
     Write-Host 'Done. Next: dotnet interviewer init'
 }
 catch {
-    Write-Error "install-tool failed: $($_.Exception.Message)"
+    [Console]::Error.WriteLine("install-tool failed: $($_.Exception.Message)")
     exit 1
 }
 finally {
