@@ -5,7 +5,7 @@ namespace Interviewer.Cli;
 
 public static class App
 {
-    public static IReadOnlyList<CommandSpec> Commands { get; } = [.. WorkspaceCommands.Specs];
+    public static IReadOnlyList<CommandSpec> Commands { get; } = [.. WorkspaceCommands.Specs, .. CvCommands.Specs];
 
     public static int Run(string[] args, CliContext ctx)
     {

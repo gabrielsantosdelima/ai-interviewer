@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Interviewer.Core.Cv;
 using Interviewer.Core.Workspace;
 
 namespace Interviewer.Core.Json;
@@ -12,4 +13,6 @@ namespace Interviewer.Core.Json;
 [JsonSerializable(typeof(BudgetConfig))]
 [JsonSerializable(typeof(ScoreWeights))]
 [JsonSerializable(typeof(DoctorReport))]
+[JsonSerializable(typeof(CvMeta))]
+[JsonSerializable(typeof(CvImportReport))]
 internal sealed partial class InterviewerJsonContext : JsonSerializerContext;
