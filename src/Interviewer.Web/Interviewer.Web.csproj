@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Interviewer.Web</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Interviewer.Core\Interviewer.Core.csproj" />
+    <InternalsVisibleTo Include="Interviewer.Web.Tests" />
+  </ItemGroup>
+</Project>

@@ -19,7 +19,7 @@ public partial class RepoConsistencyTests
     // Built from two pieces so this file never contains the forbidden name itself.
     private static readonly string ForbiddenName = "job" + "-hunt";
 
-    private static readonly string[] SkippedDirectories = ["bin", "obj", ".git", ".vs", ".idea", "me", ".pipeline", "TestResults", "artifacts"];
+    private static readonly string[] SkippedDirectories = ["bin", "obj", ".git", ".vs", ".idea", "me", ".pipeline", "TestResults", "artifacts", "node_modules", "wwwroot", ".review"];
 
     private static string FindRoot()
     {

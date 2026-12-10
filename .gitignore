@@ -17,3 +17,11 @@ TestResults/
 CLAUDE.local.md
 # Pipeline artifacts (spec, changes, review) stay local
 /.pipeline/
+
+# Web frontend
+/src/Interviewer.Web/wwwroot/
+web/node_modules/
+web/.review/
+web/dist/
+.taste-skill/
+shots/
