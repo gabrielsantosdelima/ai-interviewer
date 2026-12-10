@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Interviewer.Core.Budget;
 using Interviewer.Core.Cv;
 using Interviewer.Core.Evaluation;
+using Interviewer.Core.Reports;
 using Interviewer.Core.Rubric;
 using Interviewer.Core.Sessions;
 using Interviewer.Core.Workspace;
@@ -34,4 +35,5 @@ namespace Interviewer.Core.Json;
 [JsonSerializable(typeof(PhaseEvaluation))]
 [JsonSerializable(typeof(ScoreBreakdown))]
 [JsonSerializable(typeof(EvalSubmitReport))]
+[JsonSerializable(typeof(IReadOnlyList<HistoryEntry>))]
 internal sealed partial class InterviewerJsonContext : JsonSerializerContext;

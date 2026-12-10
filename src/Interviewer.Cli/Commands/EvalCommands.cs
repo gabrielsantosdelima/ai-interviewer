@@ -1,7 +1,9 @@
 using System.Globalization;
 using Interviewer.Core;
 using Interviewer.Core.Evaluation;
+using Interviewer.Core.Reports;
 using Interviewer.Core.Sessions;
+using Interviewer.Core.Workspace;
 
 namespace Interviewer.Cli.Commands;
 
@@ -22,7 +24,67 @@ public static class EvalCommands
                 new OptionSpec("json", "machine-readable output"),
             ],
             Submit),
+        new CommandSpec(
+            "report",
+            "Write me/sessions/<id>/report.md from the saved evaluations (exit 4 until one exists).",
+            [new PositionalSpec("id")],
+            [new OptionSpec("print", "print the report instead of its path")],
+            Report),
+        new CommandSpec(
+            "history",
+            "Write me/HISTORY.md: scores of every attempt and their trend.",
+            [],
+            [new OptionSpec("print", "print the markdown instead of the path"), new OptionSpec("json", "the entries as JSON")],
+            History),
     ];
+
+    internal static int Report(ParsedArgs a, CliContext c)
+    {
+        var id = a.Positional(0);
+        var service = new ReportService(WorkspaceCommands.Paths(a, c), c.Clock);
+        service.ReportPath(id); // A malformed id is a usage error (exit 2).
+        var result = service.Generate(id);
+        if (a.Flag("print"))
+        {
+            c.Out.Write(result.Content);
+        }
+        else
+        {
+            new Output(c).Ok(result.Path);
+        }
+
+        return ExitCodes.Ok;
+    }
+
+    internal static int History(ParsedArgs a, CliContext c)
+    {
+        var paths = WorkspaceCommands.Paths(a, c);
+        var language = File.Exists(paths.ConfigFile) ? ConfigLoader.Load(paths).Language : "en";
+        var unreadable = new List<string>();
+        var data = new HistoryService(paths).Build(unreadable);
+        foreach (var problem in unreadable)
+        {
+            c.Err.WriteLine($"warning: skipped unreadable session: {problem}");
+        }
+
+        var markdown = HistoryService.Render(data, language, c.Clock.LocalTimeZone);
+        Interviewer.Core.Json.AtomicFile.WriteAllText(paths.HistoryFile, markdown);
+        var o = new Output(c);
+        if (a.Flag("json"))
+        {
+            o.Json(data.Entries);
+        }
+        else if (a.Flag("print"))
+        {
+            c.Out.Write(markdown);
+        }
+        else
+        {
+            o.Ok(paths.HistoryFile);
+        }
+
+        return ExitCodes.Ok;
+    }
 
     internal static int Submit(ParsedArgs a, CliContext c)
     {

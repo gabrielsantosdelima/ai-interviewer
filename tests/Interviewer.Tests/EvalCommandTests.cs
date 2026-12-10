@@ -77,6 +77,7 @@ public sealed class EvalCommandTests : IDisposable
     [Theory]
     [InlineData("evaluation", "ai-interviewer phase evaluation")]
     [InlineData("plan", "ai-interviewer interview plan")]
+    [InlineData("config", "ai-interviewer config")]
     public void Schema_prints_the_embedded_schema(string name, string title)
     {
         var r = Run(null, "schema", name);

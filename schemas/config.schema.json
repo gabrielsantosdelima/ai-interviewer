@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ai-interviewer config",
+  "description": "me/config.json. Structural contract only: the CLI (ConfigLoader) also enforces the cross-field rules: feedbackReserveMinutes <= totalMinutes / 2, minQuestions <= maxQuestions, and scoreWeights.pitch + scoreWeights.interview = 100. Missing fields fall back to the defaults shown; unknown fields are an error. totalMinutes is a pace target (a guide), not a hard limit.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1, "default": 1 },
+    "language": { "enum": ["en", "pt-BR"], "default": "en" },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "totalMinutes": { "type": "integer", "minimum": 10, "maximum": 120, "default": 30 },
+        "feedbackReserveMinutes": { "type": "integer", "minimum": 0, "maximum": 60, "default": 3 },
+        "minQuestions": { "type": "integer", "minimum": 1, "maximum": 60, "default": 20 },
+        "maxQuestions": { "type": "integer", "minimum": 1, "maximum": 60, "default": 30 },
+        "defaultSecondsPerQuestion": { "type": "integer", "minimum": 15, "maximum": 300, "default": 50 }
+      }
+    },
+    "scoreWeights": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pitch": { "type": "integer", "minimum": 0, "maximum": 100, "default": 20 },
+        "interview": { "type": "integer", "minimum": 0, "maximum": 100, "default": 80 }
+      }
+    }
+  }
+}

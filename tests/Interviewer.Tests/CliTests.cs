@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Interviewer.Tests;
 
-public class CliTests
+public partial class CliTests
 {
     private static readonly CommandSpec Sample = new(
         "sample run",
