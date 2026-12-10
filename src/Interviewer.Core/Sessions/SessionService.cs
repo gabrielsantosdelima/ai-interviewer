@@ -246,7 +246,7 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
         if (plan is null)
         {
             throw new BlockedException(
-                $"plan rejected: {issues.Count} issue(s); fix them and run `plan set` again (schema: schemas/plan.schema.json in the repo)",
+                $"plan rejected: {issues.Count} issue(s); fix them and run `plan set` again (schema: `interviewer schema plan`)",
                 [.. issues.Select(i => i.ToString())]);
         }
 

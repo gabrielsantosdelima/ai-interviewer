@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Interviewer.Core;
+using Interviewer.Core.Rubric;
 using Interviewer.Core.Workspace;
 
 namespace Interviewer.Cli.Commands;
@@ -144,11 +145,19 @@ public static class WorkspaceCommands
 
     private static DoctorCheck CheckRubric()
     {
-        // F5 replaces this presence check with RubricLoader validation (weights sum to 100).
-        var json = EmbeddedResources.TryReadText("rubric.v1.json");
-        return json is null
-            ? new("rubric", false, "rubric not embedded in this build", "rebuild with rubric/rubric.v1.json")
-            : new("rubric", true, "rubric embedded", null);
+        try
+        {
+            var rubric = RubricLoader.LoadEmbedded();
+            return new(
+                "rubric",
+                true,
+                $"rubric v{rubric.Version} valid (pitch {rubric.Pitch.Criteria.Count} criteria, interview {rubric.Interview.Criteria.Count} criteria, weights sum to {RubricLoader.WeightSum})",
+                null);
+        }
+        catch (InterviewerException ex)
+        {
+            return new("rubric", false, ex.Message, "rebuild the tool from a clean checkout (rubric/rubric.v1.json)");
+        }
     }
 
     private static DoctorCheck CheckSessions(WorkspacePaths p)

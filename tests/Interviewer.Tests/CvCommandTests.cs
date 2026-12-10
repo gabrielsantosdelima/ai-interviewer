@@ -125,7 +125,9 @@ public class CvCommandTests
         CliRunner.Run(ws, "cv", "import", WriteCv(ws, "cv.md", Fixtures.CvText));
         var r = CliRunner.Run(ws, "doctor");
 
+        Assert.Equal(ExitCodes.Ok, r.Exit);
         Assert.Contains("ok  CV imported: cv.md (2026-12-09T14:30:00.000Z)", r.Out, StringComparison.Ordinal);
+        Assert.Contains("ok  rubric v1 valid", r.Out, StringComparison.Ordinal);
         Assert.DoesNotContain("fix cv", r.Out, StringComparison.Ordinal);
     }
 }

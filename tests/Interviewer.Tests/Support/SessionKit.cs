@@ -1,4 +1,5 @@
 using Interviewer.Core;
+using Interviewer.Core.Evaluation;
 using Interviewer.Core.Json;
 using Interviewer.Core.Sessions;
 using Interviewer.Core.Workspace;
@@ -32,14 +33,27 @@ public sealed class SessionKit : IDisposable
 
     public SessionStore Store => Service.Store;
 
+    public const string PitchQuestion = "Tell me about yourself.";
+
+    public const string PitchAnswer = "I am a backend engineer with eight years of experience.";
+
+    public EvaluationService Evaluations => new(Ws.Paths, Clock);
+
     public Session NewSession(string? label = null) => Service.Create(label, force: false);
 
-    /// <summary>Session with the pitch asked and answered, phase forced to awaiting_jd (F5 does this on eval submit).</summary>
-    public Session PitchDone(string? label = null)
+    /// <summary>Session in phase pitch with p1 asked and answered (ready for the pitch evaluation).</summary>
+    public Session PitchAnswered(string? label = null)
     {
         var s = NewSession(label);
-        Service.Ask(s.Id, new AskRequest(TurnPhase.Pitch, "Tell me about yourself."));
-        Service.Answer(s.Id, "p1", "I am a backend engineer with eight years of experience.", skip: false);
+        Service.Ask(s.Id, new AskRequest(TurnPhase.Pitch, PitchQuestion));
+        Service.Answer(s.Id, "p1", PitchAnswer, skip: false);
+        return Service.Get(s.Id);
+    }
+
+    /// <summary>Session with the pitch asked and answered, phase forced to awaiting_jd (what `eval submit --phase pitch` does), without an evaluation file.</summary>
+    public Session PitchDone(string? label = null)
+    {
+        var s = PitchAnswered(label);
         return SetPhase(s.Id, SessionPhase.AwaitingJd);
     }
 
