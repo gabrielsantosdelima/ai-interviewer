@@ -109,8 +109,7 @@ public static class SessionCommands
         var o = new Output(c);
         if (a.Flag("json"))
         {
-            // F4: add the computed BudgetStatus next to the session.
-            o.Json(new SessionShowReport(session));
+            o.Json(new SessionShowReport(session, service.Budget(session.Id)));
             return ExitCodes.Ok;
         }
 
@@ -128,6 +127,7 @@ public static class SessionCommands
         }
 
         o.Line($"scores: {Scores(session.Scores)}");
+        TurnCommands.WriteBudgetBlock(o, service.Budget(session.Id));
         foreach (var flag in session.InjectionFlags)
         {
             o.Warn($"injection flag ({flag.Source}): \"{flag.Term}\" in: {flag.Snippet}");

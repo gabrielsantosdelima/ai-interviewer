@@ -544,7 +544,7 @@ public class SessionCommandTests
 
         var r = Run(kit, null, "turn", "answer", s.Id, "q1", "--skip");
 
-        Assert.Equal("Recorded q1 (skipped, 7s)\n", Lf(r.Out));
+        Assert.StartsWith("Recorded q1 (skipped, 7s)\nelapsed 0:07 / target 30:00", Lf(r.Out), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -618,17 +618,22 @@ public class SessionCommandTests
     }
 
     [Fact]
-    public void Turn_answer_interview_exits_0_after_time_target_for_now()
+    public void Turn_answer_interview_after_time_target_exits_0_below_min_and_3_at_min()
     {
-        // F4 changes this: past the target with >= minQuestions the exit becomes 3 (stop).
-        using var kit = new SessionKit();
+        using var kit = new SessionKit(minQuestions: 2, maxQuestions: 4);
         var s = kit.InterviewReady();
         kit.AskQ(s.Id);
         kit.Clock.Advance(TimeSpan.FromHours(2));
 
-        var r = Run(kit, "Late.", "turn", "answer", s.Id, "q1", "-");
+        var below = Run(kit, "Late.", "turn", "answer", s.Id, "q1", "-");
+        kit.AskQ(s.Id, "k8s");
+        var atMin = Run(kit, "Later.", "turn", "answer", s.Id, "q2", "-");
 
-        Assert.Equal(ExitCodes.Ok, r.Exit);
+        Assert.Equal(ExitCodes.Ok, below.Exit);
+        Assert.Contains("pace: over_time", below.Out, StringComparison.Ordinal);
+        Assert.Equal(ExitCodes.Review, atMin.Exit);
+        Assert.Contains("verdict: stop", atMin.Out, StringComparison.Ordinal);
+        Assert.Equal("Later.", kit.Store.LoadTranscript(s.Id).Single(t => t.Id == "q2").Answer);
     }
 
     // ---------- transcript ----------

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Interviewer.Core.Budget;
 using Interviewer.Core.Cv;
 using Interviewer.Core.Sessions;
 using Interviewer.Core.Workspace;
@@ -25,4 +26,5 @@ namespace Interviewer.Core.Json;
 [JsonSerializable(typeof(PlanSetReport))]
 [JsonSerializable(typeof(AskReport))]
 [JsonSerializable(typeof(AnswerReport))]
+[JsonSerializable(typeof(BudgetStatus))]
 internal sealed partial class InterviewerJsonContext : JsonSerializerContext;

@@ -54,6 +54,13 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
         return now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMillisecond));
     }
 
+    /// <summary>Budget and pace of the session at the injected clock's current time.</summary>
+    public BudgetStatus Budget(string id)
+    {
+        var session = Store.Load(id);
+        return BudgetCalculator.Compute(session, Store.LoadTranscript(id), Store.LoadPlan(id), Now());
+    }
+
     /// <summary>The most recently created session that is not done or abandoned.</summary>
     public Session? Current() => Store.List().LastOrDefault(s => !s.IsTerminal);
 
@@ -427,8 +434,9 @@ public sealed partial class SessionService(WorkspacePaths paths, TimeProvider cl
             throw new BlockedException($"--follow-up-of is only valid with --kind follow_up (kind is {WireNames.Of(kind)})");
         }
 
-        // F4 replaces this with BudgetCalculator.Compute(...).Verdict == Stop (adds the time-target rule).
-        if (asked >= session.Budget.MaxQuestions)
+        // Budget guard: Stop = max questions, or time target passed with the minimum reached. Past the target with
+        // fewer than min questions is NOT a stop (the minimum prevails, spec Q6).
+        if (BudgetCalculator.Compute(session, turns, plan, now).Verdict == BudgetVerdict.Stop)
         {
             throw new BlockedException("interview complete (max questions, or time target passed with minimum reached): go to feedback");
         }
