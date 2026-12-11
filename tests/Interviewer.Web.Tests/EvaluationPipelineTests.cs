@@ -98,6 +98,44 @@ public sealed class EvaluationPipelineTests
         Assert.Empty(evaluator.Launches);
     }
 
+    [Fact]
+    public async Task Evaluator_that_changes_session_files_fails_the_job_and_nothing_is_submitted()
+    {
+        var (host, _, evaluator) = await JudgmentHost.StartAsync();
+        await using var _h = host;
+        var id = await host.PitchAnswered();
+        evaluator.Draft(s =>
+        {
+            var transcript = Path.Combine(host.Paths.SessionDir(s), "transcript.json");
+            File.WriteAllText(transcript, File.ReadAllText(transcript).Replace("eight years", "twelve years", StringComparison.Ordinal));
+            return EvalFixtures.Pitch(s).ToJsonString();
+        });
+
+        var job = await InterviewJobsTests.RunAsync(host, await host.Post($"/api/sessions/{id}/evaluate", Pitch));
+
+        Assert.Equal(JobState.Failed, job.State);
+        Assert.Contains("changed files", InterviewJobsTests.Data(job, "error").GetProperty("detail").GetString(), StringComparison.Ordinal);
+        Assert.Null(host.Sessions.Get(id).Scores.Pitch);
+        Assert.Single(evaluator.Launches);
+    }
+
+    [Fact]
+    public async Task A_stale_draft_from_an_earlier_run_is_never_submitted()
+    {
+        var (host, _, evaluator) = await JudgmentHost.StartAsync();
+        await using var _h = host;
+        var id = await host.PitchAnswered();
+        File.WriteAllText(Path.Combine(host.Paths.SessionDir(id), EvaluationPipelineDraft), EvalFixtures.Pitch(id).ToJsonString());
+
+        // The evaluator writes nothing in any round.
+        var job = await InterviewJobsTests.RunAsync(host, await host.Post($"/api/sessions/{id}/evaluate", Pitch));
+
+        Assert.Equal(JobState.Failed, job.State);
+        Assert.Null(host.Sessions.Get(id).Scores.Pitch);
+    }
+
+    private const string EvaluationPipelineDraft = "evaluation.pitch.draft.json";
+
     private static string BadPitch(string id)
     {
         var draft = EvalFixtures.Pitch(id);

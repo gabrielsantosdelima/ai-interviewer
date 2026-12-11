@@ -38,7 +38,16 @@ public sealed class ClaudeCodeEvaluatorRunner(JudgmentEnvironment environment, I
         "--append-system-prompt", EvaluatorPrompt.Load(repoRoot),
         // Writes are granted by an Edit rule scoped to the session folder: Claude Code checks file-writing tools against
         // Edit(...) rules (a Write(path) rule, the spec's first form, was denied in the manual run).
-        "--allowedTools", "Read", $"Edit(me/sessions/{sessionId}/**)", "Bash(dotnet interviewer:*)",
+        // Bash is limited to the read-only verbs of the agent steps plus the dry run; the host checks after the run that
+        // no session file changed (EvaluationPipeline), since a prefix rule cannot forbid a missing --dry-run.
+        "--allowedTools",
+        "Read",
+        $"Edit(me/sessions/{sessionId}/**)",
+        "Bash(dotnet interviewer rubric show:*)",
+        "Bash(dotnet interviewer schema evaluation:*)",
+        $"Bash(dotnet interviewer transcript {sessionId}:*)",
+        $"Bash(dotnet interviewer session show {sessionId}:*)",
+        $"Bash(dotnet interviewer eval submit {sessionId}:*)",
         .. environment.ModelArguments,
     ];
 
@@ -59,10 +68,16 @@ public sealed class ClaudeCodeEvaluatorRunner(JudgmentEnvironment environment, I
             Input(sessionId, phase, issueLines),
             Timeout,
             cancellationToken);
-        if (outcome.ExitCode != 0 || IsError(outcome.Stdout))
+        if (outcome.ExitCode != 0)
         {
-            logger.LogWarning("Evaluator for session {Session} exited with {ExitCode}; stderr (truncated): {Stderr}", sessionId, outcome.ExitCode, outcome.Stderr);
+            // Exit code and stderr length only: stderr may echo what the model read (CV, answers).
+            logger.LogWarning("Evaluator for session {Session} exited with {ExitCode} ({StderrLength} characters of stderr)", sessionId, outcome.ExitCode, outcome.Stderr.Length);
             throw ApiException.JudgmentUnavailable($"the evaluator (claude) failed with exit code {outcome.ExitCode}; check that Claude Code is installed and logged in");
+        }
+
+        if (IsError(outcome.Stdout))
+        {
+            throw ApiException.JudgmentFailed("the evaluator (claude) ended with an error result; no draft was accepted");
         }
     }
 

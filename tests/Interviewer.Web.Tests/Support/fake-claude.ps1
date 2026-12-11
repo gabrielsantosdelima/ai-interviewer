@@ -14,6 +14,17 @@ if ($mode -eq 'hang') {
   exit 0
 }
 
+if ($mode -eq 'die') {
+  [Console]::Error.WriteLine('SECRET-STDERR the candidate said something private')
+  exit 3
+}
+
+if ($mode -eq 'jsonerror') {
+  [void][Console]::In.ReadToEnd()
+  [Console]::Out.WriteLine((@{ type = 'result'; subtype = 'error_during_execution'; is_error = $true; result = 'failed' } | ConvertTo-Json -Compress))
+  exit 0
+}
+
 if ($mode -eq 'json') {
   $stdin = [Console]::In.ReadToEnd()
   Set-Content -LiteralPath (Join-Path $home_ 'stdin.txt') -Value $stdin -Encoding utf8
@@ -26,6 +37,7 @@ if ($mode -eq 'json') {
 while ($null -ne ($line = [Console]::In.ReadLine())) {
   Add-Content -LiteralPath (Join-Path $home_ 'stdin.txt') -Value $line -Encoding utf8
   $content = ($line | ConvertFrom-Json).message.content
+  if ($mode -eq 'slow') { Start-Sleep -Seconds 3 }
   [Console]::Out.WriteLine((@{ type = 'system'; subtype = 'init' } | ConvertTo-Json -Compress))
   [Console]::Out.WriteLine((@{ type = 'result'; subtype = 'success'; is_error = $false; result = "echo: $content" } | ConvertTo-Json -Compress))
   [Console]::Out.Flush()

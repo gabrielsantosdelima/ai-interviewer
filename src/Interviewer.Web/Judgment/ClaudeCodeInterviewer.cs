@@ -16,7 +16,8 @@ public sealed class ClaudeCodeInterviewer : IInterviewerAgent, IAsyncDisposable
     public static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan ReplyTimeout = TimeSpan.FromMinutes(4);
 
-    private static readonly string[] DisallowedTools = ["Bash", "Write", "Edit", "NotebookEdit", "WebFetch", "WebSearch", "Task"];
+    /// <summary>No writes, no network, no sub-agents, and no access to the workspace: the host sends the documents inline.</summary>
+    private static readonly string[] DisallowedTools = ["Bash", "Write", "Edit", "NotebookEdit", "WebFetch", "WebSearch", "Task", "Grep", "Glob", "Read(me/**)"];
 
     private readonly JudgmentEnvironment _environment;
     private readonly TimeProvider _clock;
@@ -60,19 +61,27 @@ public sealed class ClaudeCodeInterviewer : IInterviewerAgent, IAsyncDisposable
 
     public async Task<string> SendAsync(string sessionId, string message, string? reconstruct, CancellationToken cancellationToken)
     {
-        for (var attempt = 0; ; attempt++)
+        var restarts = 0;
+        while (true)
         {
-            var conversation = _conversations.GetOrAdd(sessionId, _ => new Conversation());
+            var conversation = _conversations.GetOrAdd(sessionId, _ => new Conversation(_clock.GetUtcNow()));
             await conversation.Gate.WaitAsync(cancellationToken);
             try
             {
+                // Ended or swept while this call waited for the gate: use (or create) the registered conversation, so an
+                // orphan never spawns a process nobody will stop.
+                if (conversation.Closed || !IsRegistered(sessionId, conversation))
+                {
+                    continue;
+                }
+
                 var fresh = false;
                 if (conversation.Process is null || conversation.Process.HasExited)
                 {
                     if (conversation.Process is not null)
                     {
-                        _logger.LogWarning("Interviewer process of session {Session} was lost (stderr: {Stderr}); starting a new one", sessionId, conversation.Process.Stderr);
-                        await conversation.Process.DisposeAsync();
+                        LogExit("was lost", sessionId, conversation.Process);
+                        await StopAsync(conversation);
                     }
 
                     conversation.Process = ClaudeProcess.Start(_environment.Command, Arguments(), _environment.WorkingDirectory, _environment.ProcessEnvironment);
@@ -81,7 +90,19 @@ public sealed class ClaudeCodeInterviewer : IInterviewerAgent, IAsyncDisposable
 
                 conversation.LastUsed = _clock.GetUtcNow();
                 var text = fresh && reconstruct is not null ? reconstruct + "\n\n" + message : message;
-                var reply = await ExchangeAsync(conversation.Process, text, cancellationToken);
+                string? reply;
+                try
+                {
+                    reply = await ExchangeAsync(conversation.Process, text, cancellationToken);
+                }
+                catch
+                {
+                    // Timeout, cancellation, an error result: the process may still answer the abandoned message later,
+                    // so it is stopped; the next message starts a new one with the reconstruct message.
+                    await StopAsync(conversation);
+                    throw;
+                }
+
                 conversation.LastUsed = _clock.GetUtcNow();
                 if (reply is not null)
                 {
@@ -89,18 +110,12 @@ public sealed class ClaudeCodeInterviewer : IInterviewerAgent, IAsyncDisposable
                 }
 
                 // The process died mid-exchange: start over once with the reconstruct message.
-                _logger.LogWarning("Interviewer process of session {Session} exited without a result (stderr: {Stderr})", sessionId, conversation.Process.Stderr);
-                await conversation.Process.DisposeAsync();
-                conversation.Process = null;
-                if (attempt >= 1)
+                LogExit("exited without a result", sessionId, conversation.Process);
+                await StopAsync(conversation);
+                if (++restarts > 1)
                 {
                     throw ApiException.JudgmentUnavailable("the interviewer process (claude) exited without answering; check that Claude Code is installed and logged in (`claude` in a terminal)");
                 }
-            }
-            catch (ApiException ex) when (ex.Code == "timeout")
-            {
-                await StopAsync(conversation);
-                throw;
             }
             finally
             {
@@ -109,21 +124,8 @@ public sealed class ClaudeCodeInterviewer : IInterviewerAgent, IAsyncDisposable
         }
     }
 
-    public async Task EndAsync(string sessionId)
-    {
-        if (_conversations.TryRemove(sessionId, out var conversation))
-        {
-            await conversation.Gate.WaitAsync();
-            try
-            {
-                await StopAsync(conversation);
-            }
-            finally
-            {
-                conversation.Gate.Release();
-            }
-        }
-    }
+    public Task EndAsync(string sessionId) =>
+        _conversations.TryGetValue(sessionId, out var conversation) ? CloseAsync(sessionId, conversation, idleOnly: false) : Task.CompletedTask;
 
     public async ValueTask DisposeAsync()
     {
@@ -135,7 +137,7 @@ public sealed class ClaudeCodeInterviewer : IInterviewerAgent, IAsyncDisposable
     }
 
     /// <summary>One user message in, lines out until the result event. Null when the process ended first.</summary>
-    private async Task<string?> ExchangeAsync(ClaudeProcess process, string text, CancellationToken cancellationToken)
+    private static async Task<string?> ExchangeAsync(ClaudeProcess process, string text, CancellationToken cancellationToken)
     {
         using var timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timer.CancelAfter(ReplyTimeout);
@@ -220,25 +222,60 @@ public sealed class ClaudeCodeInterviewer : IInterviewerAgent, IAsyncDisposable
         }
     }
 
+    private bool IsRegistered(string sessionId, Conversation conversation) =>
+        _conversations.TryGetValue(sessionId, out var current) && ReferenceEquals(current, conversation);
+
+    /// <summary>Exit code and stderr length only: stderr may echo what the model was sent (CV, answers).</summary>
+    private void LogExit(string what, string sessionId, ClaudeProcess process) =>
+        _logger.LogWarning(
+            "Interviewer process of session {Session} {What} (exit code {ExitCode}, {StderrLength} characters of stderr)",
+            sessionId,
+            what,
+            process.ExitCode,
+            process.Stderr.Length);
+
+    /// <summary>Unregisters and stops a conversation; with <paramref name="idleOnly"/>, only if it is still idle once its gate is held.</summary>
+    private async Task CloseAsync(string sessionId, Conversation conversation, bool idleOnly)
+    {
+        await conversation.Gate.WaitAsync();
+        try
+        {
+            if (conversation.Closed || (idleOnly && _clock.GetUtcNow() - conversation.LastUsed <= IdleTimeout))
+            {
+                return;
+            }
+
+            conversation.Closed = true;
+            _conversations.TryRemove(new KeyValuePair<string, Conversation>(sessionId, conversation));
+            await StopAsync(conversation);
+        }
+        finally
+        {
+            conversation.Gate.Release();
+        }
+    }
+
     private async Task SweepAsync()
     {
         var now = _clock.GetUtcNow();
         foreach (var (id, conversation) in _conversations)
         {
-            if (now - conversation.LastUsed > IdleTimeout && conversation.Gate.CurrentCount == 1)
+            if (now - conversation.LastUsed > IdleTimeout)
             {
                 _logger.LogInformation("Stopping the idle interviewer process of session {Session}", id);
-                await EndAsync(id);
+                await CloseAsync(id, conversation, idleOnly: true);
             }
         }
     }
 
-    private sealed class Conversation
+    private sealed class Conversation(DateTimeOffset createdAt)
     {
         public SemaphoreSlim Gate { get; } = new(1, 1);
 
         public ClaudeProcess? Process { get; set; }
 
-        public DateTimeOffset LastUsed { get; set; }
+        public DateTimeOffset LastUsed { get; set; } = createdAt;
+
+        public bool Closed { get; set; }
     }
 }

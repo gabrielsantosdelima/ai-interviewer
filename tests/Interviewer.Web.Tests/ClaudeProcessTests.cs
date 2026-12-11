@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Interviewer.Core.Sessions;
 using Interviewer.Web.Errors;
 using Interviewer.Web.Judgment;
+using Interviewer.Web.Tests.Support;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Interviewer.Web.Tests;
@@ -59,6 +60,8 @@ public sealed class ClaudeProcessTests : IDisposable
         Assert.Contains("stream-json", args);
         Assert.Contains("--append-system-prompt", args);
         Assert.Contains("--disallowedTools", args);
+        Assert.Contains("Read(me/**)", args);
+        Assert.Contains("Grep", args);
         Assert.Contains(File.ReadAllLines(Path.Combine(Home, "stdin.txt")), l => l.Contains("SECRET-ANSWER", StringComparison.Ordinal));
     }
 
@@ -74,6 +77,8 @@ public sealed class ClaudeProcessTests : IDisposable
         var args = File.ReadAllText(Path.Combine(Home, "args.txt"));
         Assert.DoesNotContain("SECRET-ANSWER", args, StringComparison.Ordinal);
         Assert.Contains("Edit(me/sessions/20260101-0900-abcd/**)", args, StringComparison.Ordinal);
+        Assert.Contains("Bash(dotnet interviewer eval submit 20260101-0900-abcd:*)", args, StringComparison.Ordinal);
+        Assert.DoesNotContain("Bash(dotnet interviewer:*)", args, StringComparison.Ordinal);
         Assert.Contains("You are the evaluator of an ai-interviewer session", args, StringComparison.Ordinal);
         Assert.DoesNotContain("name: interview-evaluator", args, StringComparison.Ordinal);
         var stdin = File.ReadAllText(Path.Combine(Home, "stdin.txt"));
@@ -149,6 +154,73 @@ public sealed class ClaudeProcessTests : IDisposable
 
         Assert.False(env.WorkspaceInRepo);
         Assert.Contains("workspace", env.UnavailableReason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Stderr_is_never_logged_only_exit_code_and_length()
+    {
+        File.WriteAllText(Path.Combine(Home, "mode.txt"), "die");
+        var logs = new ListLogger();
+        await using var interviewer = new ClaudeCodeInterviewer(Environment(), TimeProvider.System, logs.For<ClaudeCodeInterviewer>());
+        var runner = new ClaudeCodeEvaluatorRunner(Environment(), logs.For<ClaudeCodeEvaluatorRunner>());
+
+        var asked = await Assert.ThrowsAsync<ApiException>(() => interviewer.SendAsync("s1", "hello", null, TestContext.Current.CancellationToken));
+        var evaluated = await Assert.ThrowsAsync<ApiException>(() => runner.RunAsync("20260101-0900-abcd", TurnPhase.Pitch, null, TestContext.Current.CancellationToken));
+
+        Assert.Equal("judgment_unavailable", asked.Code);
+        Assert.Equal("judgment_unavailable", evaluated.Code);
+        Assert.NotEmpty(logs.Lines);
+        Assert.DoesNotContain(logs.Lines, l => l.Contains("SECRET-STDERR", StringComparison.Ordinal));
+        Assert.Contains(logs.Lines, l => l.Contains("characters of stderr", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Evaluator_error_result_is_422_not_503()
+    {
+        File.WriteAllText(Path.Combine(Home, "mode.txt"), "jsonerror");
+        var runner = new ClaudeCodeEvaluatorRunner(Environment(), NullLogger<ClaudeCodeEvaluatorRunner>.Instance);
+
+        var ex = await Assert.ThrowsAsync<ApiException>(() => runner.RunAsync("20260101-0900-abcd", TurnPhase.Pitch, null, TestContext.Current.CancellationToken));
+
+        Assert.Equal(422, ex.Status);
+    }
+
+    [Fact]
+    public async Task A_cancelled_exchange_stops_the_process_so_no_stale_reply_is_read_later()
+    {
+        File.WriteAllText(Path.Combine(Home, "mode.txt"), "slow");
+        await using var interviewer = new ClaudeCodeInterviewer(Environment(), TimeProvider.System, NullLogger<ClaudeCodeInterviewer>.Instance);
+        using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(1500));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => interviewer.SendAsync("s1", "first", null, cancel.Token));
+        var second = await interviewer.SendAsync("s1", "second", "RECONSTRUCT", TestContext.Current.CancellationToken);
+
+        // A new process (it got the reconstruct message) answered the second message, not the first.
+        Assert.Equal("echo: RECONSTRUCT\n\nsecond", second);
+    }
+
+    [Fact]
+    public async Task Ended_conversation_restarts_with_the_reconstruct_message()
+    {
+        await using var interviewer = new ClaudeCodeInterviewer(Environment(), TimeProvider.System, NullLogger<ClaudeCodeInterviewer>.Instance);
+
+        await interviewer.SendAsync("s1", "first", "RECONSTRUCT", TestContext.Current.CancellationToken);
+        await interviewer.EndAsync("s1");
+        var again = await interviewer.SendAsync("s1", "again", "RECONSTRUCT", TestContext.Current.CancellationToken);
+
+        Assert.Equal("echo: RECONSTRUCT\n\nagain", again);
+    }
+
+    [Fact]
+    public void A_batch_file_as_claude_path_makes_judgment_unavailable_on_Windows()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "cmd.exe re-parsing only exists on Windows");
+        var shim = Path.Combine(_root, "claude.cmd");
+        File.WriteAllText(shim, "@echo off");
+
+        var env = new JudgmentEnvironment(new WebOptions(Home, _root, 5080, false), name => name == JudgmentEnvironment.ClaudePathVariable ? shim : null);
+
+        Assert.Contains("batch file", env.UnavailableReason, StringComparison.Ordinal);
     }
 
     private static ClaudeCommand FakeCommand()

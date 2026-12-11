@@ -51,6 +51,22 @@ public sealed class ClaudeProcess : IAsyncDisposable
 
     public int Id => _process.Id;
 
+    /// <summary>The exit code once the process exited, else null.</summary>
+    public int? ExitCode
+    {
+        get
+        {
+            try
+            {
+                return _process.HasExited ? _process.ExitCode : null;
+            }
+            catch (InvalidOperationException)
+            {
+                return null;
+            }
+        }
+    }
+
     /// <summary>Up to <see cref="StderrLimit"/> characters of stderr.</summary>
     public string Stderr
     {

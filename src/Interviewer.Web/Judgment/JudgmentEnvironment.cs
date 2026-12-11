@@ -138,6 +138,11 @@ public sealed class JudgmentEnvironment : IJudgmentGate
             return $"{ClaudePathVariable} points to a file that does not exist: {configured}";
         }
 
+        if (OperatingSystem.IsWindows() && (ClaudePath.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) || ClaudePath.EndsWith(".bat", StringComparison.OrdinalIgnoreCase)))
+        {
+            return $"{ClaudePathVariable} points to a batch file ({ClaudePath}): cmd.exe would re-parse the arguments. Point it to claude.exe (for npm installs: node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe next to claude.cmd)";
+        }
+
         return null;
     }
 }

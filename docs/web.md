@@ -21,7 +21,7 @@ Interviewer, one long-lived process per session in interview:
 claude -p --input-format stream-json --output-format stream-json --verbose --no-session-persistence
        --append-system-prompt <prompts/web-interviewer.md>
        --allowedTools Read
-       --disallowedTools Bash Write Edit NotebookEdit WebFetch WebSearch Task
+       --disallowedTools Bash Write Edit NotebookEdit WebFetch WebSearch Task Grep Glob "Read(me/**)"
        [--model <INTERVIEWER_CLAUDE_MODEL>]
 ```
 
@@ -32,11 +32,13 @@ Evaluator, a fresh process per evaluation (a clean context: the separate judge):
 ```
 claude -p --output-format json --no-session-persistence
        --append-system-prompt <body of .claude/agents/interview-evaluator.md, frontmatter removed>
-       --allowedTools Read "Edit(me/sessions/<id>/**)" "Bash(dotnet interviewer:*)"
+       --allowedTools Read "Edit(me/sessions/<id>/**)" "Bash(dotnet interviewer rubric show:*)"
+                      "Bash(dotnet interviewer schema evaluation:*)" "Bash(dotnet interviewer transcript <id>:*)"
+                      "Bash(dotnet interviewer session show <id>:*)" "Bash(dotnet interviewer eval submit <id>:*)"
        [--model <INTERVIEWER_CLAUDE_MODEL>]
 ```
 
-Claude Code checks the Write tool against `Edit(...)` rules: the `Write(me/sessions/<id>/**)` form was denied in the manual check, so the grant is `Edit(...)`, scoped to the session folder. Its input (`session <id>, phase <phase>`, plus the verbatim issue lines on a re-launch) is written to **stdin**, not passed as an argument, because issue lines can quote answers. Timeout: 6 minutes.
+Claude Code checks the Write tool against `Edit(...)` rules: the `Write(me/sessions/<id>/**)` form was denied in the manual check, so the grant is `Edit(...)`, scoped to the session folder. Before each launch the host hashes every file of the session folder except the draft; if any changed afterwards (an edited transcript, a submit without `--dry-run`), the job fails and nothing is submitted. A stale draft is deleted before the first launch, and an unchanged draft is not resubmitted after a re-launch. Its input (`session <id>, phase <phase>`, plus the verbatim issue lines on a re-launch) is written to **stdin**, not passed as an argument, because issue lines can quote answers. Timeout: 6 minutes.
 
 `--no-session-persistence` keeps these runs out of your Claude Code session history. Process rules: `ProcessStartInfo.ArgumentList` only (never a shell); CV, JD, extras and answers only on stdin; `Kill(entireProcessTree: true)` on timeout or cancellation; stderr kept to 2 KB for the log.
 
