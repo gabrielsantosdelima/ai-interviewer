@@ -43,7 +43,7 @@ describe('History', () => {
     expect(row).toHaveTextContent('26 (minimum 20)');
 
     await userEvent.click(link);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Feedback' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Interview feedback' })).toBeInTheDocument();
   });
 
   it('draws the overall trend from the API values only', async () => {

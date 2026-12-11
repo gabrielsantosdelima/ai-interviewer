@@ -139,6 +139,44 @@ describe('HttpApiClient', () => {
     expect(source.close).toHaveBeenCalled();
   });
 
+  it('ends a question job at its question event', () => {
+    const listeners = new Map<string, (e: MessageEvent<string>) => void>();
+    const source = { readyState: 1, onerror: null as ((e: Event) => void) | null, close: vi.fn(), addEventListener: (t: string, l: (e: MessageEvent<string>) => void) => listeners.set(t, l) };
+    const client = new HttpApiClient({ fetch: fakeFetch({}).fetch, eventSource: () => source });
+    const events: unknown[] = [];
+    client.watchJob('job-2', { onEvent: (e) => events.push(e), onLost: vi.fn() });
+    listeners.get('plan')!(new MessageEvent('plan', { data: JSON.stringify({ topicsCount: 6 }), lastEventId: '1' }));
+    expect(events).toHaveLength(1);
+    expect(source.close).toHaveBeenCalled();
+  });
+
+  it('calls the interview routes: jd, extras, skip, plan, next, stop, plan 403 as hidden, report', async () => {
+    const budget = fixtureSession().budget;
+    const stub = fakeFetch({
+      'PUT /api/sessions/s1/jd': () => json({ chars: 900, short: false, hits: [] }),
+      'PUT /api/sessions/s1/extras': () => json({ chars: 40, short: true, hits: [] }),
+      'POST /api/sessions/s1/turns/q2/answer': () => json({ turn: {}, words: 0, seconds: 1, budget }),
+      'POST /api/sessions/s1/interview/plan': () => json({ jobId: 'j1' }, 202),
+      'POST /api/sessions/s1/interview/next': () => json({ jobId: 'j2' }, 202),
+      'POST /api/sessions/s1/interview/stop': () => json({ budget }),
+      'GET /api/sessions/s1/plan': () => problem(403, 'plan_hidden', 'the plan is hidden until the session is done'),
+      'GET /api/sessions/s1/report': () => json({ path: 'me/sessions/s1/report.md', content: '# r' }),
+    });
+    const client = new HttpApiClient({ fetch: stub.fetch });
+
+    expect((await client.saveJd('s1', 'jd text')).chars).toBe(900);
+    await client.saveExtras('s1', 'extras');
+    await client.skipTurn('s1', 'q2');
+    expect(await client.planInterview('s1')).toEqual({ jobId: 'j1' });
+    expect(await client.nextQuestion('s1')).toEqual({ jobId: 'j2' });
+    expect(await client.stopInterview('s1')).toEqual(budget);
+    expect(await client.getPlan('s1')).toBeNull();
+    expect((await client.getReport('s1')).path).toBe('me/sessions/s1/report.md');
+
+    expect(JSON.parse(String(stub.calls[0]!.init.body))).toEqual({ text: 'jd text' });
+    expect(JSON.parse(String(stub.calls[2]!.init.body))).toEqual({ skip: true });
+  });
+
   it('reports a job that expired while the stream was closed as lost', async () => {
     const source = { readyState: 2, onerror: null as ((e: Event) => void) | null, close: vi.fn(), addEventListener: vi.fn() };
     const client = new HttpApiClient({ fetch: fakeFetch({}).fetch, eventSource: () => source });
