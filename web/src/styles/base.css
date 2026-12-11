@@ -326,16 +326,32 @@ kbd {
 }
 
 /* Card: the one card style. Never a card in a card. */
+/* From 640px the card's ground reaches 32px past its content box, so its text sits on the .wrap line like every
+   other block of the screen. Below 640px the padding stays inside. */
 .card {
+  position: relative;
+  isolation: isolate;
+  padding: var(--s-6) 0;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(-1 * var(--s-6));
   background: var(--p-surface);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
-  padding: var(--s-6);
+  pointer-events: none;
 }
 
 @media (max-width: 639px) {
   .card {
     padding: var(--s-5);
+  }
+
+  .card::before {
+    inset: 0;
   }
 }
 

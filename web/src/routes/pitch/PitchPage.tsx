@@ -100,6 +100,12 @@ export function PitchPage() {
     result: 'result-h',
   };
 
+  const headAction: Partial<Record<typeof stage.kind, string>> = {
+    answer: 'Go to the question',
+    evaluate: 'Go to the evaluation',
+    result: 'Go to the score',
+  };
+
   return (
     <>
       <Section labelledBy="pitch-h" head>
@@ -108,6 +114,13 @@ export function PitchPage() {
           The first part of attempt <span className={styles.attempt}>{label}</span>: answer one question in up to five
           minutes, by voice or typed. The score comes after you submit.
         </p>
+        {headAction[stage.kind] ? (
+          <div className="btn-row">
+            <a className="btn btn--secondary" href={`#${stepHeading[stage.kind]}`}>
+              {headAction[stage.kind]}
+            </a>
+          </div>
+        ) : null}
       </Section>
 
       <Section labelledBy={stepHeading[stage.kind]}>
@@ -169,6 +182,11 @@ export function PitchPage() {
         ) : null}
 
         {stage.kind === 'result' ? <PitchResult sessionId={id} view={stage.evaluation} /> : null}
+        <div className="btn-row">
+          <Link to="/" className="btn btn--secondary">
+            Back to the start
+          </Link>
+        </div>
       </Section>
     </>
   );

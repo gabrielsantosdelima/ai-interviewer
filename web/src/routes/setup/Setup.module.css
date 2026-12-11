@@ -29,7 +29,9 @@
   }
 }
 
+/* Cards side by side keep their padding inside: their grounds would meet in the 24px gap. */
 .split > :global(.card) {
+  padding: var(--s-6);
   display: grid;
   gap: var(--s-5);
   align-content: start;
@@ -203,4 +205,14 @@
   gap: var(--s-4);
   justify-items: start;
   padding-top: var(--s-6);
+}
+
+.split > :global(.card)::before {
+  inset: 0;
+}
+
+@media (max-width: 639px) {
+  .split > :global(.card) {
+    padding: var(--s-5);
+  }
 }

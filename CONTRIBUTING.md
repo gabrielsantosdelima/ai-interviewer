@@ -20,14 +20,28 @@ dotnet test
 dotnet format --verify-no-changes
 ```
 
+The web app lives in `web/` (Node.js 22 or newer):
+
+```powershell
+cd web
+npm ci
+npm run dev          # Vite on 127.0.0.1:5173, /api proxied to the host on 5080 (run: dotnet watch --project src/Interviewer.Web)
+npm run lint
+npm run typecheck
+npm test
+npm run build        # writes src/Interviewer.Web/wwwroot (gitignored)
+npm run e2e          # Playwright; first time: npx playwright install chromium (needs the build above)
+```
+
 You need the .NET 10 SDK. Re-run the install script after changing the CLI so that `dotnet interviewer` runs your build. For one-off checks without installing: `dotnet run --project src/Interviewer.Cli -- <command>` (slow; not for the interview loop).
 
-Before opening a PR, `dotnet build -c Release` must have zero warnings, `dotnet test -c Release` must pass and `dotnet format --verify-no-changes` must be clean. CI runs the same checks on Linux and Windows and also smoke-tests the installed tool.
+Before opening a PR, `dotnet build -c Release` must have zero warnings, `dotnet test -c Release` must pass and `dotnet format --verify-no-changes` must be clean. For changes in `web/`, `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` must pass too. CI runs the same checks on Linux and Windows, smoke-tests the installed tool, and runs the front-end checks and the Playwright tests.
 
 ## Ground rules for code
 
 - Error messages name the file, the key and the valid values.
 - The only runtime package is PdfPig. A new dependency needs an issue and an agreement first.
+- The UI uses only the tokens of `web/src/styles/tokens.css`: no new colors, fonts or radii. No `dangerouslySetInnerHTML`, no CDNs or external hosts. A new runtime npm dependency needs an issue first.
 - Exit codes are stable (`0` ok, `1` error, `2` usage, `3` review or stop, `4` blocked, `130` interrupted). Do not repurpose them.
 - Every behavior has a test. Tests use a temporary folder and `FakeClock`, and never touch the network.
 - Fixtures use only the fictional persona "Sam Carter". No real CVs, job descriptions or answers.

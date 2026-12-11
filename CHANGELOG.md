@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+## [0.2.0]
+
+### Added
+
+- Web app: `src/Interviewer.Web` (a loopback-only host over the same Core, with an HTTP/SSE API documented in `docs/web-api.md`) and `web/` (React front end with Setup, Attempt, pitch room, interview room, feedback report and History). Start it with `scripts/start-web.ps1` or `scripts/start-web.sh`.
+- Voice pitch: answer the pitch by voice with the browser's speech recognition (Chrome and Edge), after an explicit consent; review and edit the transcription before submitting; "Type instead" always works.
+- The interviewer and the evaluator run through headless Claude Code in the web host; the Core still validates and records everything.
+- `voice` section in `config.json` and an optional `voice` block on the pitch turn of `transcript.json` (additive: sessions and transcripts without voice are unchanged, and the CLI behaves as before).
+- Browser tests (Playwright) over a host with a scripted interviewer, and the `web` and `e2e` jobs in CI.
+
+### Changed
+
+- Version 0.2.0.
+
 ## [0.1.0]
 
 ### Added

@@ -41,7 +41,7 @@ export function JdStep({ sessionId, onSaved }: { sessionId: string; onSaved: (re
   return (
     <div className={pitch.panel}>
       <h2 id="step-h">Job description</h2>
-      <div className={`card ${pitch.room}`}>
+      <div className={`card ${pitch.room}`} data-ui="room">
         <p>Every question comes from this text, your CV and the optional extras. Paste the whole posting.</p>
         <div className="field">
           <label className="field__label" htmlFor="jd-text">
@@ -117,7 +117,7 @@ export function ExtrasStep({
     <div className={pitch.panel}>
       <h2 id="step-h">Extras</h2>
       {notes}
-      <div className={`card ${pitch.room}`}>
+      <div className={`card ${pitch.room}`} data-ui="room">
         <p>
           Optional: notes from the recruiter, the team&apos;s stack, a topic you were told to expect. Questions draw on them
           like on the job description.

@@ -82,7 +82,7 @@ export function QuestionPanel({
         </p>
       ) : null}
       {notes}
-      <div className={`card ${pitch.room}`}>
+      <div className={`card ${pitch.room}`} data-ui="room">
         {budget ? <PaceIndicator budget={budget} /> : null}
         <p className={pitch.question} data-testid="question">
           {turn.question}

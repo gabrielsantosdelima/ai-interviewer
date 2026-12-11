@@ -83,7 +83,7 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
     <>
       <Section labelledBy="scores-h">
         <h2 id="scores-h">Attempt scores</h2>
-        <div className={`card ${pitch.room}`}>
+        <div className={`card ${pitch.room}`} data-ui="room">
           <dl className={styles.scores}>
             <div>
               <dt>Overall</dt>
@@ -133,7 +133,7 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
 
       <Section labelledBy="fixes-h">
         <h2 id="fixes-h">Top 5 fixes</h2>
-        <div className={`card ${pitch.room}`}>
+        <div className={`card ${pitch.room}`} data-ui="room">
           <ol className={pitch.findings}>
             {evaluation.improvements.slice(0, 5).map((fix, i) => (
               <li key={i}>
@@ -148,7 +148,7 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
 
       <Section labelledBy="traps-h">
         <h2 id="traps-h">Trap questions</h2>
-        <div className={`card ${pitch.room}`}>
+        <div className={`card ${pitch.room}`} data-ui="room">
           {traps.length === 0 ? <p>No trap question was asked in this interview.</p> : null}
           <ul className={pitch.findings}>
             {traps.map((turn) => {
@@ -175,7 +175,7 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
 
       <Section labelledBy="incons-h">
         <h2 id="incons-h">Possible inconsistencies with the CV and pitch</h2>
-        <div className={`card ${pitch.room}`}>
+        <div className={`card ${pitch.room}`} data-ui="room">
           {inconsistencies.length === 0 ? <p>The evaluation found no possible inconsistency.</p> : null}
           <ul className={pitch.findings}>
             {inconsistencies.map((item, i) => (
@@ -193,7 +193,7 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
 
       <Section labelledBy="criteria-h">
         <h2 id="criteria-h">Interview criteria</h2>
-        <div className={`card ${pitch.room}`}>
+        <div className={`card ${pitch.room}`} data-ui="room">
           <div className={pitch.tableWrap}>
             <table className={pitch.table}>
               <caption className="visually-hidden">Interview criteria</caption>
@@ -222,7 +222,7 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
 
       <Section labelledBy="plan-h">
         <h2 id="plan-h">Topic plan</h2>
-        <div className={`card ${pitch.room}`}>
+        <div className={`card ${pitch.room}`} data-ui="room">
           {data.plan ? (
             <div className={pitch.tableWrap}>
               <table className={pitch.table}>
@@ -255,7 +255,7 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
 
       <Section labelledBy="questions-h">
         <h2 id="questions-h">Question by question</h2>
-        <div className={`card ${pitch.room}`}>
+        <div className={`card ${pitch.room}`} data-ui="room">
           <ol className={styles.turns}>
             {questions.map((turn, i) => {
               const q = byTurn.get(turn.id);
@@ -285,7 +285,7 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
 
       <Section labelledBy="alerts-h">
         <h2 id="alerts-h">Attempt alerts</h2>
-        <div className={`card ${pitch.room}`}>
+        <div className={`card ${pitch.room}`} data-ui="room">
           {alerts.length === 0 ? (
             <p>No alerts for this attempt.</p>
           ) : (
@@ -300,7 +300,7 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
 
       <Section labelledBy="report-h">
         <h2 id="report-h">Attempt report</h2>
-        <div className={`card ${pitch.room}`}>
+        <div className={`card ${pitch.room}`} data-ui="room">
           {data.report ? (
             <>
               <p>
@@ -329,6 +329,11 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
           ) : (
             <p>The report could not be written. Run <code>dotnet interviewer report {sessionId}</code> to try again.</p>
           )}
+        </div>
+        <div className="btn-row">
+          <Link to="/" className="btn btn--secondary">
+            Back to the start
+          </Link>
         </div>
       </Section>
     </>

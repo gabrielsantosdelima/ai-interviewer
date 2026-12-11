@@ -6,6 +6,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Interviewer.Tests/Interviewer.Tests.csproj" />
+    <Project Path="tests/Interviewer.Web.E2EHost/Interviewer.Web.E2EHost.csproj" />
     <Project Path="tests/Interviewer.Web.Tests/Interviewer.Web.Tests.csproj" />
   </Folder>
 </Solution>

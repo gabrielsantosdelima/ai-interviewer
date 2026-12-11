@@ -169,7 +169,7 @@ export function AnswerPanel({
       <h2 id="question-h">
         Pitch question
       </h2>
-      <div className={`card ${styles.room}`}>
+      <div className={`card ${styles.room}`} data-ui="room">
         <p className={styles.question} data-testid="question">
           {turn.question}
         </p>

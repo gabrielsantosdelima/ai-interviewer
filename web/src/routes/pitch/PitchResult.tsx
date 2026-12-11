@@ -37,7 +37,7 @@ export function PitchResult({ sessionId, view }: { sessionId: string; view: Eval
   return (
     <div className={styles.panel}>
       <h2 id="result-h">Pitch score</h2>
-      <div className={`card ${styles.room}`}>
+      <div className={`card ${styles.room}`} data-ui="room">
         <p className={styles.score}>
           <span data-testid="pitch-score">{view.score.total}</span>
           <span className={styles.scoreOf}>/100</span>

@@ -59,4 +59,24 @@ public partial class RepoConsistencyTests
             Read(EvaluatorAgent),
             StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Web_package_version_equals_the_repository_version()
+    {
+        var version = System.Xml.Linq.XDocument.Parse(Read("Directory.Build.props")).Descendants("Version").Single().Value;
+        using var package = System.Text.Json.JsonDocument.Parse(Read("web/package.json"));
+
+        Assert.Equal(version, package.RootElement.GetProperty("version").GetString());
+    }
+
+    [Fact]
+    public void Gitignore_keeps_web_build_output_and_local_tooling_out_of_git()
+    {
+        var lines = Read(".gitignore").Split('\n').Select(l => l.Trim().TrimStart('/')).ToList();
+
+        foreach (var entry in new[] { "web/node_modules/", "web/dist/", "web/.review/", "web/test-results/", "web/playwright-report/", "src/Interviewer.Web/wwwroot/", ".taste-skill/", "shots/" })
+        {
+            Assert.Contains(entry, lines);
+        }
+    }
 }

@@ -1,0 +1,5 @@
+Sam Carter - Senior Backend Engineer
+Eight years building payment systems in C# and .NET, with Kafka and PostgreSQL in production.
+Led a team of five engineers migrating a monolith to event-driven services at Northwind Pay.
+Designed idempotent consumers, outbox publishing and a replay tool that cut incident time by half.
+Skills: C#, ASP.NET Core, Kafka, PostgreSQL, Docker, Kubernetes, Azure, observability.

@@ -16,7 +16,22 @@ export function HistoryPage() {
 
   return (
     <>
-      <Section labelledBy="history-h" head>
+      <Section
+        labelledBy="history-h"
+        head
+        visual={
+          state.status === 'ready' && state.value.entries.length > 0 ? (
+            <div className={styles.trendBlock}>
+              <p className="card-title" id="trend-h">
+                Overall score history
+              </p>
+              <div className="card" data-ui="trend">
+                <TrendChart points={state.value.trends.overall} entries={state.value.entries} />
+              </div>
+            </div>
+          ) : null
+        }
+      >
         <h1 id="history-h">Interview practice history</h1>
         <p className="lead">Scores of every interview attempt, oldest first, as the scoring engine recorded them.</p>
         <div className="btn-row">
@@ -52,13 +67,6 @@ function HistoryContent({ history }: { history: HistoryResponse }) {
   return (
     <Section labelledBy="attempts-h">
       <h2 id="attempts-h">Interview attempts</h2>
-
-      <div className={styles.block}>
-        <h3 id="trend-h">Overall score history</h3>
-        <div className="card">
-          <TrendChart points={history.trends.overall} entries={history.entries} />
-        </div>
-      </div>
 
       <div className={styles.block}>
         <h3 id="table-h">Scores of each attempt</h3>

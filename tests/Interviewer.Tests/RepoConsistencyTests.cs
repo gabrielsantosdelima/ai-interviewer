@@ -292,6 +292,9 @@ public partial class RepoConsistencyTests
             "Bash(dotnet format:*)",
             "Read(me/**)",
             "Edit(me/**)",
+            "Bash(npm run:*)",
+            "Bash(npm test:*)",
+            "Bash(npx playwright:*)",
         ];
 
         Assert.Equal(JsonValueKind.False, root.GetProperty("includeCoAuthoredBy").ValueKind);

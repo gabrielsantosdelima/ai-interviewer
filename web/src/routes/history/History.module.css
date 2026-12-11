@@ -160,3 +160,9 @@
   justify-items: start;
   padding-top: var(--s-6);
 }
+
+.trendBlock {
+  display: grid;
+  gap: var(--s-4);
+  padding-top: var(--s-2);
+}
