@@ -6,7 +6,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['node_modules', '../src/Interviewer.Web/wwwroot', '.review', '.taste-skill', 'shots'] },
+  { ignores: ['node_modules', '../src/Interviewer.Web/wwwroot', '.review', '.taste-skill', 'shots', 'test-results', 'playwright-report'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

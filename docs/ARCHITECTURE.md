@@ -12,6 +12,8 @@ ai-interviewer lets Claude Code conduct a mock technical interview while a small
 
 The agent calls the CLI through the shell and reads stdout plus the exit code. There is no API between them.
 
+A fourth surface, the **web host** (`src/Interviewer.Web` and the React app in `web/`), uses the same Core. It replaces the shell with a loopback HTTP API: the host is the only writer of session state, runs `claude` headless for the interviewer and the evaluator, and records what they propose through the Core, which validates it. The CLI and the slash commands keep working on the same `me/`.
+
 ## System map
 
 ```mermaid
@@ -30,6 +32,63 @@ flowchart LR
 ```
 
 The CLI has no network access. Only Claude Code talks to the model provider.
+
+### Web surface
+
+```mermaid
+flowchart LR
+    User((User)) <--> BR[Browser: React app]
+    BR <-->|audio, only with consent| SP[Browser speech service]
+    BR <-->|HTTP + SSE on 127.0.0.1| H[Web host: Interviewer.Web]
+    H --> CORE[Interviewer.Core]
+    H <-->|stdin / stdout JSON, one process per session| CL[claude headless]
+    H -->|fresh process per evaluation| EV[claude headless: evaluator]
+    CORE <-->|read / atomic write| ME[(me/ - private, gitignored)]
+    CL <--> MP[Model provider]
+    EV <--> MP
+```
+
+The host is the only writer: the interviewer and the evaluator propose text, and the host records it through the Core (`SetPlan`, `Ask`, `Answer`, `Submit`). The browser never talks to `claude` and never writes files. The audio of a voice pitch goes from the browser to the browser vendor's speech service, never to the host.
+
+Voice pitch:
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant B as Browser (React)
+    participant S as Browser speech service
+    participant H as Web host
+    participant C as Core
+    B->>H: POST pitch/question
+    H->>C: Ask p1 (recorded before it is shown)
+    H-->>B: the question
+    U->>B: Start recording (after consent)
+    B->>S: audio (Web Speech API)
+    S-->>B: interim and final text
+    U->>B: edit the text, submit
+    B->>H: POST answer {text, voice: raw transcript, seconds}
+    H->>C: Answer p1 (voice metadata, edited computed by the host)
+    B->>H: POST evaluate (SSE job)
+    H->>C: Submit evaluation, report
+    H-->>B: score
+```
+
+One interview question on the web:
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant H as Web host
+    participant A as claude (interviewer)
+    participant C as Core
+    B->>H: POST interview/next (job)
+    H->>A: [next_question] last answer + budget
+    A-->>H: json block: question, kind, topic, difficulty
+    H->>C: Ask (validates, records in transcript.json)
+    H-->>B: SSE question event (only after the turn exists)
+    B->>H: POST answer or skip
+    H->>C: Answer
+```
 
 ## Inside the CLI
 
@@ -185,7 +244,10 @@ JSON is camelCase, UTF-8 without BOM, with ISO 8601 UTC timestamps. Every write 
 | `tests/Interviewer.Tests/` | xUnit v3 tests, fake clock, temporary workspaces, in-process CLI runner |
 | `rubric/`, `schemas/` | Rubric and JSON Schemas, embedded in the Core assembly (tests keep the copies identical) |
 | `workflows/`, `.claude/` | Judgment layer: workflows, slash commands, evaluator subagent |
-| `scripts/` | `install-tool.ps1` and `install-tool.sh` |
+| `src/Interviewer.Web/` | The loopback web host: endpoints, jobs (SSE), judgment over headless `claude`, security middleware |
+| `web/` | The React front end (Vite, TypeScript), the voice recorder and the Playwright tests in `web/e2e/` |
+| `tests/Interviewer.Web.Tests/`, `tests/Interviewer.Web.E2EHost/` | Host tests, and the host with fake judgment that the browser tests run against |
+| `scripts/` | `install-tool.ps1`, `install-tool.sh`, `start-web.ps1`, `start-web.sh` |
 
 ## Security boundaries
 
@@ -193,6 +255,8 @@ JSON is camelCase, UTF-8 without BOM, with ISO 8601 UTC timestamps. Every write 
 - **Untrusted content:** CV, JD and extras are data. Instruction-like text is flagged by the CLI, quoted to the user and ignored by the agent and the evaluator.
 - **Privacy:** `me/` is gitignored; the CLI never makes network requests and never writes outside the workspace; session ids are validated by regex before any path is built.
 - **Atomic writes:** a crash cannot leave a half-written state file.
+- **Web host:** listens on `127.0.0.1` only (a requested external address is ignored), allows only its own Host and Origin values, requires the `X-Interviewer` header on every state-changing request, sends a strict CSP, and has no CORS. Text from the CV, JD and answers is always rendered as text. The interviewer process has no write tools.
+- **Voice:** the audio goes from the browser to the browser vendor's speech service (Google in Chrome, Microsoft in Edge) only after the user consents; the host never receives or stores audio, only the confirmed text, the raw transcription and the length.
 
 ## External dependencies
 
@@ -201,7 +265,9 @@ JSON is camelCase, UTF-8 without BOM, with ISO 8601 UTC timestamps. Every write 
 | .NET 10 SDK | Builds and runs the CLI. |
 | Claude Code | Runs the agent and the evaluator subagent. |
 | Git Bash (Windows) | Claude Code uses it for shell commands and heredocs. |
-| PdfPig | The only runtime package; extracts text from PDFs. |
+| Node.js 22 | Builds the web front end (only for the web app). |
+| A Chromium browser (Chrome, Edge) | Needed only for voice answers (Web Speech API). Other browsers use typed answers. |
+| PdfPig | The only runtime package of the Core and the CLI; extracts text from PDFs. |
 
 ## Assessment
 
@@ -213,7 +279,12 @@ Known risks:
 - There is no lock between two Claude Code windows on one session. Atomic writes avoid corruption, but concurrent use is unsupported.
 - An attempt can pass the 30-minute target because the minimum question count wins.
 - No OCR, so scanned CVs must be re-exported.
+- Web: every interview question is a round trip to `claude`, so there is a latency of seconds between answer and next question.
+- Web: the stream-json flags of `claude -p` can change between Claude Code versions; the effective flags are in [web.md](web.md) and the process tests would fail first.
+- Web: the Web Speech API is not standardized and exists only in Chrome and Edge; transcription quality on technical terms varies, and the user can edit the text before submitting.
+- Web: there is no lock between the CLI and the web host on one session (the host serializes its own writes per session).
+- The visual design gate (a local checker) is not part of CI.
 
 ## Roadmap
 
-A web front end (React or Angular, to be decided) is planned for v2 and is not part of v1. It would add upload of the CV, JD and extras, an interview chat and a history dashboard, backed by an API that references `Interviewer.Core`. The `--json` outputs and the versioned `me/` formats are kept stable for that purpose.
+Done in 0.2: the web app with the voice pitch. Next candidates: voice answers in the interview, local speech-to-text instead of the browser's service, and an API adapter so the host can use a model provider other than Claude Code. The `--json` outputs and the versioned `me/` formats stay stable for all surfaces.

@@ -9,17 +9,20 @@ export function Section({
   labelledBy,
   head = false,
   className,
+  visual,
   children,
 }: {
   labelledBy: string;
   /** The screen's head: the h1 and its line. */
   head?: boolean;
   className?: string;
+  /** A real piece of the screen's UI shown under the head, across the full container. */
+  visual?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className={head ? styles.head : styles.section} aria-labelledby={labelledBy}>
-      <div className={`wrap ${styles.inner} ${className ?? ''}`}>{head ? <div className="hero-text">{children}</div> : children}</div>
+      <div className={`wrap ${styles.inner} ${className ?? ''}`}>{head ? <div className="hero-text">{children}</div> : children}{visual ?? null}</div>
     </section>
   );
 }

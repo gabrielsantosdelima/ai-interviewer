@@ -39,6 +39,8 @@ Persona: a tech lead with high proficiency in the stacks of the job description.
 
 `me/` is private and gitignored. Never copy its contents into tracked files, issues, commits or prompts sent to third parties.
 
+The pitch turn `p1` may carry a `voice` block (written when the pitch is answered in the web app): the browser transcribed the spoken answer and the candidate confirmed it, so `answer` is the confirmed text and `voice.rawTranscript` the machine transcription. Judge the answer; typed turns have no `voice`.
+
 ## 3. Tools
 
 Run `dotnet interviewer <command> -h` for options; full reference in `docs/cli.md`.

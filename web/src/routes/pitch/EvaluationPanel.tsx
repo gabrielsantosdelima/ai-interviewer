@@ -104,7 +104,7 @@ export function EvaluationPanel({
   return (
     <div className={styles.panel}>
       <h2 id="eval-h">{subject === 'pitch' ? 'Pitch' : 'Interview'} evaluation</h2>
-      <div className={`card ${styles.room}`}>
+      <div className={`card ${styles.room}`} data-ui="room">
         {turn ? (
           <div className={styles.answered}>
             <p className="field__label">Your recorded answer</p>

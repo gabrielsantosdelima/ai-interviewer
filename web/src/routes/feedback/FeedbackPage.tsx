@@ -116,6 +116,13 @@ export function FeedbackPage() {
           Scores, fixes and the full transcript of attempt <span className={pitch.attempt}>{label ?? id}</span>, from the
           evaluation the Core accepted.
         </p>
+        {stage.kind === 'report' || stage.kind === 'evaluate' ? (
+          <div className="btn-row">
+            <a className="btn btn--secondary" href={stage.kind === 'report' ? '#scores-h' : '#eval-h'}>
+              {stage.kind === 'report' ? 'Go to the scores' : 'Go to the evaluation'}
+            </a>
+          </div>
+        ) : null}
       </Section>
 
       {stage.kind === 'report' ? (

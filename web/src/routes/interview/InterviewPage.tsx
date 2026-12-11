@@ -207,6 +207,13 @@ export function InterviewPage() {
 
   const reload = load;
 
+  const headAction: Partial<Record<typeof stage.kind, string>> = {
+    jd: 'Go to the job description',
+    extras: 'Go to the extras',
+    question: 'Go to the question',
+    between: 'Go to the next question',
+  };
+
   return (
     <>
       <Section labelledBy="interview-h" head>
@@ -215,6 +222,13 @@ export function InterviewPage() {
           The second part of attempt <span className={pitch.attempt}>{label ?? id}</span>: questions from your CV and the job
           description, typed answers, about 30 minutes. Scores come only in the feedback.
         </p>
+        {headAction[stage.kind] ? (
+          <div className="btn-row">
+            <a className="btn btn--secondary" href="#step-h">
+              {headAction[stage.kind]}
+            </a>
+          </div>
+        ) : null}
       </Section>
 
       <Section labelledBy="step-h">
@@ -278,8 +292,8 @@ export function InterviewPage() {
         {stage.kind === 'working' ? (
           <div className={pitch.panel}>
             <h2 id="step-h">{stage.job === 'plan' ? 'Interview preparation' : 'Next question'}</h2>
-            {stage.job === 'plan' ? <DocNotes jd={jd} extras={extras} /> : null}
-            <div className={`card ${pitch.room}`}>
+            {stage.job === 'plan' || budget === null || budget.questionsAsked === 0 ? <DocNotes jd={jd} extras={extras} /> : null}
+            <div className={`card ${pitch.room}`} data-ui="room">
               {budget && stage.job === 'next' ? <PaceIndicator budget={budget} /> : null}
               <p className="status status--ok">{workingText[stage.job]}</p>
               {stage.steps.length > 0 ? (
@@ -296,7 +310,7 @@ export function InterviewPage() {
         {stage.kind === 'job-failed' ? (
           <div className={pitch.panel}>
             <h2 id="step-h">{stage.job === 'plan' ? 'Interview preparation' : 'Next question'}</h2>
-            <div className={`card ${pitch.room}`}>
+            <div className={`card ${pitch.room}`} data-ui="room">
               <ErrorNotice
                 error={stage.error}
                 title={stage.job === 'plan' ? 'The interview plan was not created' : 'The next question was not created'}
@@ -317,7 +331,7 @@ export function InterviewPage() {
         {stage.kind === 'unavailable' ? (
           <div className={pitch.panel}>
             <h2 id="step-h">Interviewer status</h2>
-            <div className={`card ${pitch.room}`}>
+            <div className={`card ${pitch.room}`} data-ui="room">
               <JudgmentUnavailable
                 what={stage.job === 'plan' ? 'the interview cannot start yet' : 'the next question cannot be asked yet'}
                 reason={stage.reason}
@@ -344,7 +358,7 @@ export function InterviewPage() {
             budget={budget}
             opening={opening}
             focus={stage.focus}
-            notes={stage.number === 1 && opening !== null ? <DocNotes jd={jd} extras={extras} /> : null}
+            notes={stage.number === 1 ? <DocNotes jd={jd} extras={extras} /> : null}
             onClosed={closed}
             onEnd={() => void finish()}
             onStale={reload}
@@ -354,7 +368,7 @@ export function InterviewPage() {
         {stage.kind === 'between' ? (
           <div className={pitch.panel}>
             <h2 id="step-h">Next question</h2>
-            <div className={`card ${pitch.room}`}>
+            <div className={`card ${pitch.room}`} data-ui="room">
               {budget ? <PaceIndicator budget={budget} /> : null}
               <p>Your answers so far are recorded. The interview continues with a new question.</p>
               <div className="btn-row">
@@ -380,7 +394,7 @@ export function InterviewPage() {
         {stage.kind === 'ending' ? (
           <div className={pitch.panel}>
             <h2 id="step-h">Interview end</h2>
-            <div className={`card ${pitch.room}`}>
+            <div className={`card ${pitch.room}`} data-ui="room">
               {stage.error ? (
                 <>
                   <ErrorNotice error={stage.error} title="The interview did not end" />
@@ -396,6 +410,11 @@ export function InterviewPage() {
             </div>
           </div>
         ) : null}
+        <div className="btn-row">
+          <Link to="/" className="btn btn--secondary">
+            Back to the start
+          </Link>
+        </div>
       </Section>
     </>
   );

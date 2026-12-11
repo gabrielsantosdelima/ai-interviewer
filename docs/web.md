@@ -57,6 +57,18 @@ A process idle for 10 minutes is stopped; stop and a finished evaluation end it 
 
 `POST /api/sessions/{id}/evaluate` runs `workflows/feedback.md` steps 2-4 on the host: the evaluator writes the draft, **the host** runs `eval submit` through the Core, issues re-launch the evaluator with the lines verbatim (at most 2 extra rounds), then `report.md` is written and, for the interview, `me/HISTORY.md`. Scores only come from the Core.
 
+## Voice
+
+The pitch can be answered by voice with the browser's **Web Speech API** (`SpeechRecognition`; Chrome and Edge). The host never handles audio: the browser sends it to its vendor's speech service (Google in Chrome, Microsoft in Edge) for transcription and gives the page text only.
+
+- **Consent.** Before the first recording the page explains this and asks. The answer is stored in `voice.cloudSpeechConsent` of `me/config.json` (`PUT /api/config`); nothing is sent to a speech service, and `start()` is never called, without it. Declining leaves "Type instead".
+- **Recording.** One continuous recognizer with interim results, in the session language (`en-US` or `pt-BR`). The browser ends a recognizer on silence or after about a minute; while the page is listening it restarts the recognizer and concatenates the final results. Limit 5:00 (warning at 4:30), minimum 3 seconds (shorter recordings are discarded).
+- **Review.** Stop waits for the last final result, then the text is editable. The submitted text is what is recorded as the answer; the raw transcription, the length and `engine: "web-speech"` go along as `voice`. The host computes `edited` itself, and the client cannot send it.
+- **Errors.** `not-allowed` / `service-not-allowed` (microphone blocked), `audio-capture` (no microphone), `network` (speech service unreachable), `no-speech`, `aborted`: each has a message and keeps the text already recognized. Without the API the pitch room shows the text mode only.
+- **Spoken questions** (text to speech) are optional (`voice.speakQuestions`); network voices are used only with consent.
+- The unsent answer of the open turn is kept in `sessionStorage` per turn, so a reload brings it back.
+- The evaluator is told that a `voice` pitch was machine-transcribed and confirmed by the candidate, so punctuation and transcription artifacts are not penalized.
+
 ## Jobs
 
 Plan, next question and evaluation are in-memory jobs: one active job per session (`409 busy`), events with sequential ids, replay from `Last-Event-ID`, a heartbeat every 15 s, retention 30 minutes. A host restart loses running jobs; the UI reloads the session state from the Core.
@@ -65,6 +77,16 @@ Plan, next question and evaluation are in-memory jobs: one active job per sessio
 
 Loopback only, Host and Origin allowlists, `X-Interviewer` header, CSP (see `docs/web-api.md`). The interviewer has no write tools; its output becomes state only after Core validation. The evaluator may write only under its session folder and run only `dotnet interviewer`. There is no lock between the CLI and the web host: do not use both on the same attempt at the same time.
 
+## Browser tests
+
+`tests/Interviewer.Web.E2EHost` runs the real host (`WebApp.Build`) over a temporary workspace, with a scripted interviewer and evaluator in place of `claude` (three fixed questions; evaluation drafts built from the recorded answers, so the real Core validates every quote and computes every score), serving the production build from `src/Interviewer.Web/wwwroot`. Its budget is 3 questions, so the third answer makes the budget stop. `GET /__e2e/reset` empties the workspace between tests. Playwright (`web/e2e/`, Chromium only) starts it through `webServer` in `web/playwright.config.ts` and replaces `window.SpeechRecognition` with a scripted fake (`web/e2e/fakeSpeech.ts`); there is no real microphone.
+
+```powershell
+cd web
+npm run build      # the host serves the production build
+npm run e2e        # first time: npx playwright install chromium
+```
+
 ## Dev loop
 
-`dotnet watch --project src/Interviewer.Web` and, in `web/`, `npm run dev` (Vite on `127.0.0.1:5173`, `/api` proxied to `http://127.0.0.1:5080`). Tests never run `claude`: `FakeInterviewerAgent`, `FakeEvaluatorRunner` and a fake claude script (`tests/Interviewer.Web.Tests/Support/fake-claude.ps1`) stand in.
+`dotnet watch --project src/Interviewer.Web` and, in `web/`, `npm run dev` (Vite on `127.0.0.1:5173`, `/api` proxied to `http://127.0.0.1:5080`). Tests never run `claude` (unit and browser tests alike): `FakeInterviewerAgent`, `FakeEvaluatorRunner` and a fake claude script (`tests/Interviewer.Web.Tests/Support/fake-claude.ps1`) stand in.

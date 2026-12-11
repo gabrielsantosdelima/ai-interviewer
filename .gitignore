@@ -25,3 +25,5 @@ web/.review/
 web/dist/
 .taste-skill/
 shots/
+web/test-results/
+web/playwright-report/

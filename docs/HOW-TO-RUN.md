@@ -90,6 +90,46 @@ dotnet interviewer <command> -h
 
 Pass text through stdin with `-` and a quoted heredoc (Git Bash) or from a file path. The full reference is in [cli.md](cli.md).
 
+## Web app
+
+The same attempt in a browser, with the pitch answerable by voice. The CLI flow above keeps working on the same workspace.
+
+**Prerequisites:** the .NET 10 SDK, Node.js 22 or newer, Claude Code installed and logged in (`claude --version`), the local tool installed (`./scripts/install-tool.ps1`, the evaluator calls it) and the workspace at `me/` in the repository. For voice answers, Chrome or Edge.
+
+**Start:**
+
+```powershell
+./scripts/start-web.ps1            # Linux and macOS: bash scripts/start-web.sh
+./scripts/start-web.ps1 -Port 5090 # another port (bash: --port 5090)
+```
+
+Open <http://127.0.0.1:5080>. The script installs the front-end packages on the first run, builds the app and starts the host; Ctrl+C stops it.
+
+**A first attempt:**
+
+1. **Setup:** import your CV (PDF, DOCX, TXT or MD, or paste the text), check the workspace and the judgment checks, and choose language, budget and voice options.
+2. **Attempt:** start an attempt. The pitch room shows the question; answer by voice or type it.
+3. **Interview:** paste the job description (text, not a link), optionally add extras, and answer the questions. Skip and End interview are always there. The room never shows scores or topics.
+4. **Feedback:** the evaluation runs, then the scores, fixes, quotes and the full transcript appear. **History** lists every attempt.
+
+**Voice consent.** Before the first recording the app asks you to allow the browser's speech service. If you agree, your browser sends the audio to its vendor (Google in Chrome, Microsoft in Edge) to be transcribed. ai-interviewer never receives the audio and stores only the text you confirm, the raw transcription and the length. You can answer by typing at any time ("Type instead"), and turn voice off in Setup. A recording is limited to 5:00 and must be at least 3 seconds.
+
+**Resuming.** Closing the tab loses nothing: open the app again, the Attempt screen shows the unfinished attempt, and the room returns to the open question with your unsent text restored.
+
+**Common problems:**
+
+| Symptom | Fix |
+|---|---|
+| The browser blocked the microphone | Click the icon at the left of the address bar, allow the microphone for this page, then "Try again". Or type the answer. |
+| No voice button, "Voice answers need Chrome or Edge" | The browser has no Web Speech API (Firefox, Safari). Use Chrome or Edge, or type. |
+| `network` error while recording | The browser's speech service was unreachable. The text recognized so far is kept: edit and submit it, or record again. |
+| The port is busy | Start with another port: `-Port 5090` (PowerShell) or `--port 5090` (bash). |
+| "judgment unavailable", the interview or the evaluation does not start | `claude` is not on PATH or not logged in, the tool is not installed, or the workspace is not `<repo>/me`. The message and the Setup checks name the fix. `INTERVIEWER_CLAUDE_PATH` points to a specific `claude`. |
+| A browser extension does not work on the page | The page has a strict content security policy (no inline scripts, no external hosts). Disable the extension for 127.0.0.1. |
+| Another tab changed the attempt | The room says so; reload the page and continue from the stored state. |
+
+More on how the host works: [web.md](web.md). HTTP contract: [web-api.md](web-api.md).
+
 ## Troubleshooting
 
 | Symptom | Fix |

@@ -5,6 +5,7 @@ Turn Claude Code into a demanding, honest technical interviewer that scores you 
 [![CI](https://github.com/gabrielsantosdelima/ai-interviewer/actions/workflows/ci.yml/badge.svg)](https://github.com/gabrielsantosdelima/ai-interviewer/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512bd4.svg)](https://dotnet.microsoft.com/)
+[![Node 22](https://img.shields.io/badge/Node-22-339933.svg)](https://nodejs.org/)
 [![AGENTS.md](https://img.shields.io/badge/AGENTS.md-supported-green.svg)](AGENTS.md)
 
 ## Why
@@ -42,6 +43,7 @@ Interview: 61/100 · Overall: 62/100 · Report: me/sessions/<id>/report.md
 - [.NET 10 SDK](https://dotnet.microsoft.com/download) (`dotnet --version` prints 10.x)
 - [Claude Code](https://docs.claude.com/en/docs/claude-code) (`claude --version`)
 - Git (on Windows, Git for Windows provides the Git Bash that Claude Code uses for shell commands)
+- [Node.js 22](https://nodejs.org/) or newer, only for the web app
 
 ## Quickstart
 
@@ -79,6 +81,16 @@ Inside Claude Code:
 
 The order within an attempt is fixed: pitch, then interview, then feedback. See [docs/HOW-TO-RUN.md](docs/HOW-TO-RUN.md) for a step-by-step guide and troubleshooting.
 
+## Web app
+
+The same attempt (pitch, interview, feedback, history) in your browser, with the pitch answerable by voice. It runs on your machine only (`127.0.0.1`) over the same workspace as the CLI, and uses your Claude Code login for the interviewer and the evaluator.
+
+```powershell
+./scripts/start-web.ps1        # Linux and macOS: bash scripts/start-web.sh
+```
+
+Then open <http://127.0.0.1:5080>. The script checks Node and .NET, installs the front-end packages on the first run, builds the app and starts the host (`--port` / `-Port` changes the port). Voice answers need Chrome or Edge; other browsers use typed answers. Details and troubleshooting: [docs/HOW-TO-RUN.md](docs/HOW-TO-RUN.md#web-app) and [docs/web.md](docs/web.md).
+
 ## What's inside
 
 ```text
@@ -88,7 +100,9 @@ workflows/               step-by-step workflows: setup, pitch, interview, feedba
 rubric/, schemas/        scoring rubric and JSON Schemas (embedded in the CLI)
 src/Interviewer.Core     deterministic logic, no console I/O
 src/Interviewer.Cli      the `interviewer` command
-tests/                   xUnit tests
+src/Interviewer.Web      the local web host (loopback only, same Core)
+web/                     the React front end and its browser tests (Playwright)
+tests/                   xUnit tests and the host used by the browser tests
 me/                      your private workspace (gitignored, created by `init`)
 ```
 
@@ -108,7 +122,9 @@ How the pieces fit together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Privacy
 
-Everything about you lives in `me/`, which is gitignored and never committed: your CV, the job descriptions, your answers, evaluations and reports. The CLI never makes a network request and never writes outside the workspace. The text you type goes to your Claude Code model provider like any other Claude Code conversation, so follow your own rules about what you paste. See [SECURITY.md](SECURITY.md).
+Everything about you lives in `me/`, which is gitignored and never committed: your CV, the job descriptions, your answers, evaluations and reports. The CLI never makes a network request and never writes outside the workspace. The text you type goes to your Claude Code model provider like any other Claude Code conversation, so follow your own rules about what you paste.
+
+The web app listens on the loopback address only, so nothing else on your network can reach it. Answering the pitch by voice is optional: with your consent (asked before the first recording), your browser sends the audio to its own speech service to be transcribed (Google in Chrome, Microsoft in Edge). ai-interviewer never receives or stores the audio; it keeps only the text you confirm and the browser's raw transcription. "Type instead" is always available, and nothing is sent to a speech service without your consent. See [SECURITY.md](SECURITY.md).
 
 ## Responsible use
 
@@ -117,7 +133,7 @@ This is a practice tool. The score is a calibrated opinion based on what you typ
 ## Limitations
 
 - Only Claude Code is supported and tested. `AGENTS.md` follows the open convention, but other agents are out of scope for v1.
-- Text only: no voice answers.
+- Voice answers exist only for the pitch, in the web app, in Chrome or Edge. The interview is typed.
 - No OCR: a scanned PDF is refused; export a PDF with a text layer, a DOCX, or paste the text.
 - Behavior rules in the workflows are enforced by prompts plus the CLI guards. A model can still misbehave, which is why scoring is checked by code.
 - No lock between two Claude Code windows on the same session: use one at a time.
@@ -125,7 +141,7 @@ This is a practice tool. The score is a calibrated opinion based on what you typ
 
 ## Roadmap
 
-Version 2 may add a web front end (React or Angular, to be decided) with CV and job-description upload, an interview chat and a history dashboard. It is out of scope for v1 and will get its own spec.
+Version 0.2 added the web app and the voice pitch. Next candidates: voice answers in the interview, local speech-to-text instead of the browser's service, and an API adapter for other model providers.
 
 ## Contributing
 
