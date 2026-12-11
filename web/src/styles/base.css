@@ -495,3 +495,8 @@ kbd {
   gap: var(--s-4);
   justify-items: start;
 }
+
+/* React mounts in #root; keep layout as if children were direct body children. */
+#root {
+  display: contents;
+}

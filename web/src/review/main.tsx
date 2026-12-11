@@ -12,7 +12,7 @@ const meta = (name: string) => document.querySelector<HTMLMetaElement>(`meta[nam
 const route = meta('review-route') ?? '/';
 const scenario = (meta('review-scenario') ?? 'default') as FixtureScenario;
 
-createRoot(document.body).render(
+createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ApiProvider client={new FixtureApiClient(scenario)}>
       <MemoryRouter initialEntries={[route]}>

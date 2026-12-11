@@ -7,7 +7,7 @@ import { App } from './App';
 import './styles/tokens.css';
 import './styles/base.css';
 
-createRoot(document.body).render(
+createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ApiProvider client={new HttpApiClient()}>
       <BrowserRouter>
