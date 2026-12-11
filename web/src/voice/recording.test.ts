@@ -147,4 +147,30 @@ describe('Recorder', () => {
     fake().emitEnd();
     expect(last()).toMatchObject({ kind: 'review', raw: 'text', notice: null });
   });
+
+  it('keeps a pending interim as a final when the browser ends by itself', () => {
+    const { recorder, fake, last } = setup();
+    recorder.start();
+    fake().emitFinal('first');
+    fake().emitInterim('half said');
+    fake().emitEnd();
+    expect(fake().starts).toBe(2);
+    expect(last()).toMatchObject({ kind: 'listening', finals: 'first half said', interim: '' });
+    fake().emitFinal('then more');
+    vi.advanceTimersByTime(5000);
+    recorder.stop();
+    fake().emitEnd();
+    expect(last()).toMatchObject({ kind: 'review', raw: 'first half said then more' });
+  });
+
+  it('keeps a pending interim when Stop times out', () => {
+    const { recorder, fake, last } = setup();
+    recorder.start();
+    fake().emitFinal('settled');
+    fake().emitInterim('still a guess');
+    vi.advanceTimersByTime(4000);
+    recorder.stop();
+    vi.advanceTimersByTime(2000);
+    expect(last()).toMatchObject({ kind: 'review', raw: 'settled still a guess', seconds: 4 });
+  });
 });

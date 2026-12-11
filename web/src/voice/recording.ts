@@ -92,10 +92,12 @@ export class Recorder {
     };
     port.onend = () => {
       if (this.port !== port) return;
+      this.promoteInterim(); // the guess is the last word heard before the end: keep it
       if (this.stopping) {
         this.finish(null);
         return;
       }
+      this.emitListening();
       try {
         port.start(); // the browser ended by itself: keep recording
       } catch {
@@ -125,7 +127,9 @@ export class Recorder {
     this.emitListening();
     const port = this.port;
     this.stopTimer = setTimeout(() => {
-      if (this.port === port) this.finish(notice);
+      if (this.port !== port) return;
+      this.promoteInterim(); // no final came in time: keep the last guess rather than lose the words
+      this.finish(notice);
     }, STOP_WAIT_MS);
     this.pendingNotice = notice;
     port.stop();
@@ -154,6 +158,12 @@ export class Recorder {
   }
 
   private pendingNotice: ReviewNotice | null = null;
+
+  /** Moves the pending interim into the finals (joined with one space later) and clears it. */
+  private promoteInterim() {
+    if (this.interim.trim()) this.finals.push(this.interim);
+    this.interim = '';
+  }
 
   private tick() {
     const elapsed = (Date.now() - this.startedAt) / 1000;

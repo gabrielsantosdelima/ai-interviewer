@@ -14,7 +14,8 @@ export interface SynthLike {
   getVoices(): VoiceLike[];
   speak(utterance: SpeechSynthesisUtterance): void;
   cancel(): void;
-  addEventListener?(type: 'voiceschanged', listener: () => void, options?: { once?: boolean }): void;
+  addEventListener?(type: 'voiceschanged', listener: () => void): void;
+  removeEventListener?(type: 'voiceschanged', listener: () => void): void;
 }
 
 export interface Speaker {
@@ -37,8 +38,15 @@ export function pickVoice<V extends VoiceLike>(voices: V[], lang: string, allowN
 type MakeUtterance = (text: string) => SpeechSynthesisUtterance;
 
 export function createSpeaker(synth: SynthLike, makeUtterance: MakeUtterance): Speaker {
+  // A speak() waiting for the voice list; cancel() drops it, so a late list never talks over a recording.
+  let pending: (() => void) | null = null;
+  const dropPending = () => {
+    if (pending) synth.removeEventListener?.('voiceschanged', pending);
+    pending = null;
+  };
   return {
     speak(text, lang, allowNetwork) {
+      dropPending();
       const say = (): boolean => {
         const voice = pickVoice(synth.getVoices(), lang, allowNetwork);
         if (!voice) return false;
@@ -51,10 +59,18 @@ export function createSpeaker(synth: SynthLike, makeUtterance: MakeUtterance): S
       };
       if (synth.getVoices().length > 0) return say();
       // Chrome loads the voice list late: wait for it once.
-      synth.addEventListener?.('voiceschanged', () => void say(), { once: true });
+      const listener = () => {
+        if (pending !== listener) return; // cancelled or replaced
+        pending = null;
+        synth.removeEventListener?.('voiceschanged', listener);
+        say();
+      };
+      pending = listener;
+      synth.addEventListener?.('voiceschanged', listener);
       return true;
     },
     cancel() {
+      dropPending();
       synth.cancel();
     },
   };

@@ -46,4 +46,27 @@ describe('createSpeaker', () => {
     expect(createSpeaker(s, make).speak('Question', 'en-US', false)).toBe(true);
     expect(s.spoken[0]).toMatchObject({ text: 'Question', lang: 'en-US', voice: { name: 'local-en' } });
   });
+
+  it('drops a speak() still waiting for the voice list when cancelled', () => {
+    let list: VoiceLike[] = [];
+    const listeners = new Set<() => void>();
+    const s = {
+      spoken: [] as SpeechSynthesisUtterance[],
+      getVoices: () => list,
+      speak: (u: SpeechSynthesisUtterance) => void s.spoken.push(u),
+      cancel: () => {},
+      addEventListener: (_: 'voiceschanged', l: () => void) => void listeners.add(l),
+      removeEventListener: (_: 'voiceschanged', l: () => void) => void listeners.delete(l),
+    };
+    const speaker = createSpeaker(s, make);
+    speaker.speak('Question', 'en-US', false);
+    speaker.cancel();
+    list = voices;
+    [...listeners].forEach((l) => l());
+    expect(s.spoken).toHaveLength(0);
+    expect(listeners.size).toBe(0);
+
+    speaker.speak('Question', 'en-US', false); // voices now loaded: speaks at once
+    expect(s.spoken).toHaveLength(1);
+  });
 });

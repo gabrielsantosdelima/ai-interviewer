@@ -134,6 +134,7 @@ export function AnswerPanel({
   }
 
   function recordInstead() {
+    if (text.trim() && !window.confirm('Discard the typed answer and record instead?')) return;
     setText('');
     recorder.current?.reset();
     setMode({ kind: 'voice' });
