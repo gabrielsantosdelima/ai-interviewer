@@ -12,6 +12,8 @@ internal static class Api
 
     public static IResult Created<T>(T value) => Results.Json(value, WebJson.Info<T>(), null, StatusCodes.Status201Created);
 
+    public static IResult Accepted<T>(T value) => Results.Json(value, WebJson.Info<T>(), null, StatusCodes.Status202Accepted);
+
     /// <summary>The only way a budget leaves the host: plan topics and kind counts stay out until the session is done.</summary>
     public static BudgetView Budget(SessionService sessions, string id) => BudgetView.From(sessions.Budget(id));
 

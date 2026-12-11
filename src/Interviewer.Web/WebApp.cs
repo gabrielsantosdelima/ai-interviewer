@@ -7,6 +7,8 @@ using Interviewer.Core.Workspace;
 using Interviewer.Web.Endpoints;
 using Interviewer.Web.Errors;
 using Interviewer.Web.Http;
+using Interviewer.Web.Jobs;
+using Interviewer.Web.Judgment;
 using Interviewer.Web.Security;
 using Interviewer.Web.Sessions;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -31,10 +33,13 @@ public static class WebApp
         var builder = WebApplication.CreateBuilder(args);
         configure?.Invoke(builder);
 
-        var port = ResolvePort(builder.Configuration["port"]);
+        // --home and --port come from the command line only: app configuration also holds unprefixed environment
+        // variables, and HOME (always set on Linux, macOS and Git Bash) would otherwise become the workspace.
+        var commandLine = CommandLine(args);
+        var port = ResolvePort(commandLine["port"]);
         var cwd = Directory.GetCurrentDirectory();
         var options = new WebOptions(
-            WorkspaceLocator.ResolveHome(builder.Configuration["home"], Environment.GetEnvironmentVariable, cwd),
+            WorkspaceLocator.ResolveHome(commandLine["home"], Environment.GetEnvironmentVariable, cwd),
             FindRepoRoot(cwd) ?? FindRepoRoot(AppContext.BaseDirectory),
             port,
             builder.Environment.IsDevelopment());
@@ -61,6 +66,13 @@ public static class WebApp
         builder.Services.AddSingleton(sp => new ReportService(paths, sp.GetRequiredService<TimeProvider>()));
         builder.Services.AddSingleton(new HistoryService(paths));
         builder.Services.AddSingleton<SessionLocks>();
+        builder.Services.AddSingleton<JudgmentEnvironment>();
+        builder.Services.AddSingleton<IJudgmentGate>(sp => sp.GetRequiredService<JudgmentEnvironment>());
+        builder.Services.AddSingleton<IInterviewerAgent, ClaudeCodeInterviewer>();
+        builder.Services.AddSingleton<IEvaluatorRunner, ClaudeCodeEvaluatorRunner>();
+        builder.Services.AddSingleton<InterviewConductor>();
+        builder.Services.AddSingleton<EvaluationPipeline>();
+        builder.Services.AddSingleton<JobRegistry>();
         overrides?.Invoke(builder.Services);
 
         var app = builder.Build();
@@ -82,7 +94,9 @@ public static class WebApp
         CvEndpoints.Map(api);
         SessionEndpoints.Map(api);
         TurnEndpoints.Map(api);
+        InterviewEndpoints.Map(api);
         EvaluationEndpoints.Map(api);
+        JobsEndpoints.Map(api);
         HistoryEndpoints.Map(api);
         api.Map("/{**rest}", (HttpContext context) =>
             ProblemMapper.ToResult(ProblemMapper.Build(
@@ -97,6 +111,9 @@ public static class WebApp
 
         return app;
     }
+
+    /// <summary>The host options given on the command line (never environment variables such as HOME or PORT).</summary>
+    internal static IConfiguration CommandLine(string[] args) => new ConfigurationBuilder().AddCommandLine(args).Build();
 
     /// <summary>True when --urls, ASPNETCORE_URLS or DOTNET_URLS ask for an address the host will not honor.</summary>
     internal static bool UrlsRequested(IConfiguration configuration, Func<string, string?> environment) =>

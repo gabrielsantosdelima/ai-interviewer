@@ -11,6 +11,17 @@ namespace Interviewer.Web.Tests;
 
 public class LoopbackTests
 {
+    [Fact]
+    public void Home_and_port_come_from_the_command_line_only_never_from_environment_variables()
+    {
+        // HOME is set on Linux, macOS and Git Bash; app configuration would expose it as "home".
+        var options = WebApp.CommandLine(["--port", "5100"]);
+
+        Assert.Null(options["home"]);
+        Assert.Equal("5100", options["port"]);
+        Assert.Equal("/tmp/w", WebApp.CommandLine(["--home", "/tmp/w"])["home"]);
+    }
+
     [Theory]
     [InlineData(null, 5080)]
     [InlineData("", 5080)]

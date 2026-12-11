@@ -38,6 +38,15 @@ namespace Interviewer.Web.Json;
 [JsonSerializable(typeof(HistoryResponse))]
 [JsonSerializable(typeof(ScoringRubric))]
 [JsonSerializable(typeof(RubricPhaseResponse))]
+[JsonSerializable(typeof(JobAccepted))]
+[JsonSerializable(typeof(EvaluateRequest))]
+[JsonSerializable(typeof(JobView))]
+[JsonSerializable(typeof(StatusEvent))]
+[JsonSerializable(typeof(QuestionEvent))]
+[JsonSerializable(typeof(PlanEvent))]
+[JsonSerializable(typeof(ResultEvent))]
+[JsonSerializable(typeof(ErrorEvent))]
+[JsonSerializable(typeof(StopResponse))]
 internal sealed partial class WebJsonContext : JsonSerializerContext;
 
 /// <summary>The one set of serializer options of the HTTP API: camelCase, snake_case enums, Core timestamps, unknown members rejected.</summary>
