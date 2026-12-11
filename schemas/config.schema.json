@@ -25,6 +25,16 @@
         "pitch": { "type": "integer", "minimum": 0, "maximum": 100, "default": 20 },
         "interview": { "type": "integer", "minimum": 0, "maximum": 100, "default": 80 }
       }
+    },
+    "voice": {
+      "type": "object",
+      "description": "Optional. Browser speech preferences of the web app (the CLI ignores them). Absent means the defaults shown. cloudSpeechConsent records that the user accepted sending their voice to the browser's speech service.",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "speakQuestions": { "type": "boolean", "default": true },
+        "cloudSpeechConsent": { "type": "boolean", "default": false }
+      }
     }
   }
 }

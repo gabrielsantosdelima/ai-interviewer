@@ -13,4 +13,12 @@
     <Using Include="Xunit" />
     <ProjectReference Include="..\..\src\Interviewer.Web\Interviewer.Web.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The v1 test support (temp workspace, fake clock, fixtures), shared instead of copied. CliRunner stays out: it needs the CLI. -->
+    <Compile Include="..\Interviewer.Tests\Support\TempWorkspace.cs" LinkBase="Support" />
+    <Compile Include="..\Interviewer.Tests\Support\FakeClock.cs" LinkBase="Support" />
+    <Compile Include="..\Interviewer.Tests\Support\Fixtures.cs" LinkBase="Support" />
+    <Compile Include="..\Interviewer.Tests\Support\SessionKit.cs" LinkBase="Support" />
+    <Compile Include="..\Interviewer.Tests\Support\EvalFixtures.cs" LinkBase="Support" />
+  </ItemGroup>
 </Project>

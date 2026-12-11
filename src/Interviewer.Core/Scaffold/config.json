@@ -8,5 +8,6 @@
     "maxQuestions": 30,
     "defaultSecondsPerQuestion": 50
   },
-  "scoreWeights": { "pitch": 20, "interview": 80 }
+  "scoreWeights": { "pitch": 20, "interview": 80 },
+  "voice": { "enabled": true, "speakQuestions": true, "cloudSpeechConsent": false }
 }

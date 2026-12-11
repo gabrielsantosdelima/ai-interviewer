@@ -97,11 +97,18 @@ public sealed record Turn(
     DateTimeOffset AskedAt,
     string? Answer,
     DateTimeOffset? AnsweredAt,
-    bool Skipped)
+    bool Skipped,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TurnVoice? Voice = null)
 {
     [JsonIgnore]
     public bool IsOpen => AnsweredAt is null;
 }
+
+/// <summary>
+/// How a pitch answer was captured when it was spoken: the browser's raw transcription, the length of the recording and
+/// whether the candidate edited the text before confirming it. Null (and not written) for typed answers.
+/// </summary>
+public sealed record TurnVoice(string RawTranscript, int AudioSeconds, string Engine, bool Edited);
 
 public sealed record PlanTopic(string Id, string Name, PlanSource Source, int Priority);
 

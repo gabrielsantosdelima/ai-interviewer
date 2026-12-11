@@ -290,6 +290,11 @@ public static class ReportRenderer
             alerts.Add($"{Strings.Get("alert_skipped", lang)}: {b.QuestionsSkipped}");
         }
 
+        if (data.Turns.Any(t => t.Voice is { Edited: true }))
+        {
+            alerts.Add(Strings.Get("alert_voice_edited", lang));
+        }
+
         if (session.Phase == SessionPhase.Abandoned)
         {
             alerts.Add(Strings.Get("alert_abandoned", lang));

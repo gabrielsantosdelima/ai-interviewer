@@ -105,6 +105,11 @@ public static class ConfigLoader
             }
         }
 
+        if (config.Voice is null)
+        {
+            issues.Add("voice must be an object");
+        }
+
         return issues;
     }
 }
