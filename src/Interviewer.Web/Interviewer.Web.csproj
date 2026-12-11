@@ -7,4 +7,7 @@
     <ProjectReference Include="..\Interviewer.Core\Interviewer.Core.csproj" />
     <InternalsVisibleTo Include="Interviewer.Web.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Prompts\web-interviewer.md" LogicalName="prompts/web-interviewer.md" />
+  </ItemGroup>
 </Project>

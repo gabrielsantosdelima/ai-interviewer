@@ -2,7 +2,7 @@
 
 The local web app talks to the host (`src/Interviewer.Web`) over JSON on `127.0.0.1`. Every route lives under `/api`, JSON is camelCase, enums are snake_case, timestamps are ISO 8601 UTC with milliseconds. The host calls the same Core services as the CLI; it never computes a score, a budget or a quote itself.
 
-This page is the contract of the deterministic endpoints. The interview and evaluation jobs (plan, next question, stop, evaluate, job status and its event stream) are added with the judgment host and documented here when they exist.
+This page is the contract of the endpoints: the deterministic ones and the judgment jobs (interview plan, next question, stop, evaluate, job status and its event stream).
 
 ## Rules for every request
 
@@ -43,6 +43,12 @@ This page is the contract of the deterministic endpoints. The interview and eval
 | `GET /api/sessions/{id}/report` | Renders `report.md` from the stored evaluations, **(re)writes it** to the session folder (as `interviewer report` does, so it is never stale) and returns it. A `GET` with a side effect: idempotent, and the content only depends on the stored evaluations. | `{path, content}`; no evaluation yet: 409 |
 | `GET /api/history` | The attempts with scores and trends; read only (never writes `me/HISTORY.md`). | `{entries[], trends, unreadable[]}` |
 | `GET /api/rubric` | The scoring rubric; optional `?phase=pitch\|interview`. | the rubric, or `{version, scale, phase, criteria[]}` |
+| `POST /api/sessions/{id}/interview/plan` | Job: the interviewer proposes the hidden topic plan; the host records it with the Core (phase `interview`, before `q1`). | 202 `{jobId}`; events `status`, `plan {topicsCount}` (never the topics) |
+| `POST /api/sessions/{id}/interview/next` | Job: the interviewer proposes the next question; the host records it with the Core, then emits it. | 202 `{jobId}`; open turn, no plan, paused or `verdict = stop`: 409 before any job; events `status`, `question {turn, number, max}` |
+| `POST /api/sessions/{id}/interview/stop` | Skips the open interview question (if any) and ends the interviewer process. | `{budget}` |
+| `POST /api/sessions/{id}/evaluate` | Job: evaluator draft, host `eval submit`, up to 2 re-launches with the issue lines, then `report.md` (and `me/HISTORY.md` for the interview). Body `{phase}`. | 202 `{jobId}`; Core guards (open turn, wrong phase, already evaluated): 409 before any job; events `status`, `result {phase, score, combined}` |
+| `GET /api/jobs/{jobId}` | Snapshot of a job. | `{id, sessionId, kind, state, createdAt, finishedAt, events[]}`; unknown or expired: 404 |
+| `GET /api/jobs/{jobId}/events` | The job as Server-Sent Events. | `text/event-stream`; unknown or expired: 404 |
 
 ### Answer body and voice
 
@@ -66,6 +72,22 @@ A spoken pitch is transcribed by the browser; the host never receives audio. The
 - A transcript turn carries `topic`, `kind` and `difficulty` (the Core's record). The API returns them as stored; the interview room must not render them while the interview runs.
 - `score` of an evaluation is the Core's breakdown: `{total, criteria: [{id, weight, score, points}]}`. `criteria` next to it names each criterion in the session language: `[{id, name, weight}]`.
 - A history entry adds, to the Core's fields, `minQuestions` and `overallDelta`, `pitchDelta`, `interviewDelta` (the change against the last earlier score, `null` when there is none). `trends` holds the scores in order as `[{id, value}]` for `overall`, `pitch` and `interview`.
+
+### Jobs and events
+
+Judgment (plan, next question, evaluation) runs as a background job; the route answers `202 {jobId}` at once. One job per session at a time: another one is `409 busy`. Judgment needs `claude`, the local tool and the workspace at `<repo>/me` (see `docs/web.md`); otherwise these routes answer `503 judgment_unavailable` and the rest of the app keeps working.
+
+`GET /api/jobs/{jobId}/events` streams `id:`, `event:` and one-line JSON `data:`. A reconnect with `Last-Event-ID` (or `?lastEventId=`) gets only the events after it. A `: ping` comment is sent after 15 s of silence; the stream ends when the job ends. Finished jobs are kept for 30 minutes, then 404 (reload the state from the session routes).
+
+| Event | Data |
+|---|---|
+| `status` | `{stage, message}`; `stage` is `planning`, `thinking`, `correcting`, `evaluating`, `validating`, `retrying` or `reporting` |
+| `plan` | `{topicsCount}` |
+| `question` | `{turn, number, max}`, sent only after the turn is in `transcript.json` |
+| `result` | `{phase, score, combined}` (the Core's numbers) |
+| `error` | `{code, detail, issues[]}`: the job failed (`validation` when the model's proposal was still rejected after 2 corrections, `timeout`, `judgment_unavailable`...) |
+
+Question tokens are never streamed: a question exists for the browser only once it is recorded.
 
 ## Errors
 
@@ -94,3 +116,6 @@ Every error is Problem Details (RFC 9457), `Content-Type: application/problem+js
 | Malformed JSON, wrong type, unknown property, missing upload field | 400 | `bad_request` |
 | Host header not allowed | 400 | `bad_host` |
 | Origin or `X-Interviewer` header not allowed | 403 | `forbidden_origin` |
+| Another job is running for the session | 409 | `busy` |
+| `claude` missing, or the workspace is not `<repo>/me` | 503 | `judgment_unavailable` |
+| The interviewer or the evaluator did not answer in time (its process tree is killed) | 504 | `timeout` |

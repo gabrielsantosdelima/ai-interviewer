@@ -21,11 +21,19 @@ public class ReadEndpointsTests
     {
         await using var host = await WebTestHost.StartAsync();
 
-        var items = (await WebTestHost.Body(await host.Get("/api/doctor"))).EnumerateArray().ToList();
+        var all = (await WebTestHost.Body(await host.Get("/api/doctor"))).EnumerateArray().ToList();
+        var items = all.Where(i => !i.GetProperty("id").GetString()!.StartsWith("judgment-", StringComparison.Ordinal)).ToList();
 
         Assert.Equal(["dotnet", "workspace", "config", "cv", "rubric", "sessions"], items.Select(i => i.GetProperty("id").GetString()));
         Assert.All(items, i => Assert.True(i.GetProperty("ok").GetBoolean(), i.ToString()));
-        Assert.All(items, i => Assert.False(string.IsNullOrWhiteSpace(i.GetProperty("message").GetString())));
+        Assert.All(all, i => Assert.False(string.IsNullOrWhiteSpace(i.GetProperty("message").GetString())));
+
+        // The temp workspace is not <repo>/me, so the judgment checks say what to fix.
+        var workspace = all.Single(i => i.GetProperty("id").GetString() == "judgment-workspace");
+        Assert.False(workspace.GetProperty("ok").GetBoolean());
+        Assert.Contains("--home", workspace.GetProperty("fix").GetString(), StringComparison.Ordinal);
+        Assert.Contains(all, i => i.GetProperty("id").GetString() == "judgment-claude");
+        Assert.Contains(all, i => i.GetProperty("id").GetString() == "judgment-tool");
     }
 
     [Fact]

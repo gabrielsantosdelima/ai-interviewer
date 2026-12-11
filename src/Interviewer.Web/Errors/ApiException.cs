@@ -28,6 +28,22 @@ public sealed class ApiException(int status, string code, string detail, int exi
     public static ApiException UnsupportedMediaType(string detail) =>
         new(StatusCodes.Status415UnsupportedMediaType, "unsupported_media_type", detail, Core.ExitCodes.Usage);
 
+    /// <summary>The judgment engine (claude, the local tool, the workspace inside the repository) cannot run; the rest of the app works.</summary>
+    public static ApiException JudgmentUnavailable(string detail) =>
+        new(StatusCodes.Status503ServiceUnavailable, "judgment_unavailable", detail, Core.ExitCodes.Error);
+
+    /// <summary>The interviewer or the evaluator did not answer in time; its process tree was killed.</summary>
+    public static ApiException Timeout(string detail) =>
+        new(StatusCodes.Status504GatewayTimeout, "timeout", detail, Core.ExitCodes.Error);
+
+    /// <summary>Another job (plan, question or evaluation) is still running for this session.</summary>
+    public static ApiException Busy(string sessionId, string jobId) =>
+        new(StatusCodes.Status409Conflict, "busy", $"session {sessionId} already has a running job ({jobId}); wait for it to finish", Core.ExitCodes.Blocked, sessionId: sessionId);
+
+    /// <summary>The model kept proposing something the Core rejects (after the corrections), or failed outright.</summary>
+    public static ApiException JudgmentFailed(string detail, IReadOnlyList<ProblemIssue>? issues = null) =>
+        new(StatusCodes.Status422UnprocessableEntity, "validation", detail, Core.ExitCodes.Blocked, issues);
+
     public static ApiException PlanHidden(string sessionId) =>
         new(
             StatusCodes.Status403Forbidden,

@@ -2,6 +2,7 @@ using Interviewer.Core;
 using Interviewer.Core.Workspace;
 using Interviewer.Web.Diagnostics;
 using Interviewer.Web.Dtos;
+using Interviewer.Web.Judgment;
 using Interviewer.Web.Sessions;
 
 namespace Interviewer.Web.Endpoints;
@@ -13,7 +14,8 @@ public static class WorkspaceEndpoints
         api.MapGet("/health", (WebOptions options) =>
             Api.Ok(new HealthResponse(VersionInfo.Current, options.Home, options.RepoRoot)));
 
-        api.MapGet("/doctor", (WorkspacePaths paths) => Api.Ok(WebDoctor.Run(paths)));
+        api.MapGet("/doctor", async (WorkspacePaths paths, JudgmentEnvironment judgment, HttpContext context) =>
+            Api.Ok(await WebDoctor.RunAsync(paths, judgment, context.RequestAborted)));
 
         api.MapPost("/workspace/init", async (WorkspacePaths paths, SessionLocks locks, HttpContext context) =>
         {

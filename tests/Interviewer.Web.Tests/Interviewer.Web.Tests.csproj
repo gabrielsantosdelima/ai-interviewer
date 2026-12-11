@@ -21,4 +21,7 @@
     <Compile Include="..\Interviewer.Tests\Support\SessionKit.cs" LinkBase="Support" />
     <Compile Include="..\Interviewer.Tests\Support\EvalFixtures.cs" LinkBase="Support" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="Support\fake-claude.ps1" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

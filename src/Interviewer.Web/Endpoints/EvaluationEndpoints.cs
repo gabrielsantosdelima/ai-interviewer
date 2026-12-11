@@ -4,6 +4,9 @@ using Interviewer.Core.Rubric;
 using Interviewer.Core.Sessions;
 using Interviewer.Web.Dtos;
 using Interviewer.Web.Errors;
+using Interviewer.Web.Http;
+using Interviewer.Web.Jobs;
+using Interviewer.Web.Judgment;
 using Interviewer.Web.Sessions;
 
 namespace Interviewer.Web.Endpoints;
@@ -33,6 +36,21 @@ public static class EvaluationEndpoints
             Api.RequireSession(sessions, id);
             using var lease = await locks.AcquireAsync(id, context.RequestAborted);
             return Api.Ok(reports.Generate(id));
+        });
+
+        api.MapPost("/sessions/{id}/evaluate", async (string id, HttpContext context, SessionService sessions, SessionLocks locks, IJudgmentGate gate, EvaluationPipeline pipeline, JobRegistry jobs) =>
+        {
+            var body = await RequestBody.ReadJsonAsync<EvaluateRequest>(context);
+            var phase = Api.ParsePhase(body.Phase);
+            Api.RequireSession(sessions, id);
+            using (await locks.AcquireAsync(id, context.RequestAborted))
+            {
+                pipeline.Check(id, phase);
+            }
+
+            gate.EnsureAvailable();
+            var job = jobs.Start(id, "evaluation", (job, ct) => pipeline.RunAsync(job, id, phase, ct));
+            return Api.Accepted(new JobAccepted(job.Id));
         });
 
         api.MapGet("/rubric", (string? phase) =>
