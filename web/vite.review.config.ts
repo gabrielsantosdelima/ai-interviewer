@@ -18,6 +18,10 @@ export default defineConfig({
       input: {
         setup: resolve(root, 'setup.html'),
         history: resolve(root, 'history.html'),
+        pitch: resolve(root, 'pitch.html'),
+        'pitch-consent': resolve(root, 'pitch-consent.html'),
+        'pitch-review': resolve(root, 'pitch-review.html'),
+        'pitch-result': resolve(root, 'pitch-result.html'),
       },
     },
   },

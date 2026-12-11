@@ -23,7 +23,8 @@ describe('App shell', () => {
     renderApp(client, '/');
     await userEvent.type(await screen.findByLabelText('Label'), 'Payments JD');
     await userEvent.click(screen.getByRole('button', { name: 'Start an attempt' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Pitch room' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pitch' })).toBeInTheDocument();
+    expect(await screen.findByTestId('question')).toHaveTextContent('Tell me about yourself');
     expect(client.state.current?.session.label).toBe('Payments JD');
   });
 

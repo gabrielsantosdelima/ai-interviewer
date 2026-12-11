@@ -1,5 +1,5 @@
 // Fictional data for the review build and the tests. Sam Carter is not a real person; never put real data here.
-import type { AppConfig, CvView, DoctorItem, HistoryResponse, SessionState } from './types';
+import type { AppConfig, CvView, DoctorItem, EvaluationView, HistoryResponse, SessionState, Turn } from './types';
 
 export const fixtureCvText = `Sam Carter
 Backend engineer, Lisbon (remote)
@@ -163,5 +163,106 @@ function row(
     overallDelta,
     pitchDelta,
     interviewDelta,
+  };
+}
+
+export const fixturePitchQuestion =
+  'Tell me about yourself, your experience and the projects you have worked on, briefly.';
+
+/** Sam Carter's spoken pitch as the fake recognizer delivers it (three final results). */
+export const fixturePitchFinals = [
+  'I am a backend engineer with six years on dotnet services for logistics and payments',
+  'at Northwind Freight I split the order API into four services behind a gateway',
+  'and I led the move to dotnet 8 for eleven services',
+];
+
+export function fixturePitchTurn(answered = false): Turn {
+  return {
+    id: 'p1',
+    phase: 'pitch',
+    seq: 1,
+    kind: 'pitch',
+    question: fixturePitchQuestion,
+    topic: null,
+    difficulty: null,
+    followUpOf: null,
+    askedAt: '2026-12-10T10:00:05.000Z',
+    answer: answered ? fixturePitchFinals.join(' ') : null,
+    answeredAt: answered ? '2026-12-10T10:02:10.000Z' : null,
+    skipped: false,
+  };
+}
+
+/** A stored pitch evaluation of Sam Carter's pitch; the total and points are what the Core would print. */
+export function fixturePitchEvaluation(id = '20261210-1000-e5'): EvaluationView {
+  const answer = (quote: string) => ({ source: 'answer' as const, turnId: 'p1', quote });
+  return {
+    evaluation: {
+      schemaVersion: 1,
+      sessionId: id,
+      phase: 'pitch',
+      rubricVersion: '1',
+      summary: 'A clear backend profile with two concrete projects; impact is stated without numbers.',
+      criteria: [
+        { id: 'structure', score: 7, justification: 'Role, then two projects in order.', evidence: [answer('I am a backend engineer')] },
+        { id: 'concision', score: 8, justification: 'Three sentences, no filler.', evidence: [answer('six years on dotnet services')] },
+        { id: 'seniority', score: 6, justification: 'Ownership is implied, not shown.', evidence: [answer('I led the move to dotnet 8')] },
+        { id: 'confidence', score: 7, justification: 'Direct statements.', evidence: [answer('I split the order API')] },
+        { id: 'coverage', score: 6, justification: 'Payments work is named but not described.', evidence: [answer('logistics and payments')] },
+        { id: 'impact', score: 4, justification: 'No result is measured.', evidence: [answer('four services behind a gateway')] },
+        { id: 'cv_consistency', score: 8, justification: 'Matches the CV.', evidence: [answer('eleven services')] },
+      ],
+      inconsistencies: [
+        {
+          claim: 'The pitch says the order API became four services; the CV dates that work from 2022, while the pitch gives no year.',
+          severity: 'low',
+          evidence: [
+            answer('I split the order API into four services'),
+            { source: 'cv', turnId: null, quote: 'Split a monolithic order API into four ASP.NET Core services behind a gateway.' },
+          ],
+          clarifyingQuestion: 'When did the split happen, and which part of it did you own?',
+        },
+      ],
+      strengths: [{ text: 'Names real systems.', evidence: [answer('Northwind Freight')] }],
+      improvements: [
+        {
+          issue: 'No measured result for the service split.',
+          fix: 'Add one number: deploy time, incidents or latency before and after.',
+          evidence: [answer('I split the order API into four services behind a gateway')],
+        },
+        {
+          issue: 'The payments experience is only a word.',
+          fix: 'Give one sentence on the refund flow and its idempotent handlers.',
+          evidence: [answer('logistics and payments')],
+        },
+        {
+          issue: 'Leadership is a verb with no scope.',
+          fix: 'Say how many people and how long the .NET 8 move took.',
+          evidence: [answer('I led the move to dotnet 8 for eleven services')],
+        },
+      ],
+      perQuestion: [],
+    },
+    score: {
+      total: 65,
+      criteria: [
+        { id: 'structure', weight: 10, score: 7, points: 7 },
+        { id: 'concision', weight: 10, score: 8, points: 8 },
+        { id: 'seniority', weight: 20, score: 6, points: 12 },
+        { id: 'confidence', weight: 15, score: 7, points: 10.5 },
+        { id: 'coverage', weight: 15, score: 6, points: 9 },
+        { id: 'impact', weight: 15, score: 4, points: 6 },
+        { id: 'cv_consistency', weight: 15, score: 8, points: 12 },
+      ],
+    },
+    criteria: [
+      { id: 'structure', name: 'Structure and clarity', weight: 10 },
+      { id: 'concision', name: 'Concision', weight: 10 },
+      { id: 'seniority', name: 'Seniority signals', weight: 20 },
+      { id: 'confidence', name: 'Posture and confidence', weight: 15 },
+      { id: 'coverage', name: 'Topic coverage', weight: 15 },
+      { id: 'impact', name: 'Evidence of impact', weight: 15 },
+      { id: 'cv_consistency', name: 'Consistency with the CV', weight: 15 },
+    ],
   };
 }

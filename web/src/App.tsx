@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { HistoryPage } from './routes/history/HistoryPage';
 import { HomePage } from './routes/home/HomePage';
+import { PitchPage } from './routes/pitch/PitchPage';
 import { NotFound, RoomPlaceholder } from './routes/Placeholder';
 import { SetupPage } from './routes/setup/SetupPage';
 
@@ -17,7 +18,7 @@ export function App() {
   const { pathname } = useLocation();
 
   useEffect(() => {
-    document.title = `${titles[pathname] ?? 'Attempt'} · ai-interviewer`;
+    document.title = `${titles[pathname] ?? (pathname.endsWith('/pitch') ? 'Pitch' : 'Attempt')} · ai-interviewer`;
   }, [pathname]);
 
   return (
@@ -26,7 +27,7 @@ export function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/setup" element={<SetupPage />} />
         <Route path="/history" element={<HistoryPage />} />
-        <Route path="/sessions/:id/pitch" element={<RoomPlaceholder title="Pitch room" />} />
+        <Route path="/sessions/:id/pitch" element={<PitchPage />} />
         <Route path="/sessions/:id/interview" element={<RoomPlaceholder title="Interview room" />} />
         <Route path="/sessions/:id/feedback" element={<RoomPlaceholder title="Feedback" />} />
         <Route path="*" element={<NotFound />} />

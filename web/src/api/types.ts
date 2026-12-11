@@ -146,3 +146,105 @@ export interface HistoryResponse {
   trends: { overall: TrendPoint[]; pitch: TrendPoint[]; interview: TrendPoint[] };
   unreadable: string[];
 }
+
+export type TurnPhase = 'pitch' | 'interview';
+
+/** How a spoken pitch was captured; the Core computes `edited` (the client never sends it). */
+export interface TurnVoice {
+  rawTranscript: string;
+  audioSeconds: number;
+  engine: string;
+  edited: boolean;
+}
+
+export interface Turn {
+  id: string;
+  phase: TurnPhase;
+  seq: number;
+  kind: string;
+  question: string;
+  topic: string | null;
+  difficulty: number | null;
+  followUpOf: string | null;
+  askedAt: string;
+  answer: string | null;
+  answeredAt: string | null;
+  skipped: boolean;
+  voice?: TurnVoice;
+}
+
+/** What the browser recognized for a spoken answer. No `edited`: an unknown property is 400. */
+export interface VoiceCapture {
+  rawTranscript: string;
+  audioSeconds: number;
+  engine: 'web-speech';
+}
+
+export interface AnswerRequest {
+  text: string;
+  voice?: VoiceCapture;
+}
+
+export interface AnswerResult {
+  turn: Turn;
+  words: number;
+  seconds: number;
+  budget: BudgetView;
+}
+
+export interface Evidence {
+  source: 'answer' | 'cv' | 'jd' | 'extras';
+  turnId: string | null;
+  quote: string;
+}
+
+export interface PhaseEvaluation {
+  schemaVersion: number;
+  sessionId: string;
+  phase: TurnPhase;
+  rubricVersion: string;
+  summary: string;
+  criteria: { id: string; score: number; justification: string; evidence: Evidence[] }[];
+  inconsistencies: { claim: string; severity: string; evidence: Evidence[]; clarifyingQuestion: string }[];
+  strengths: { text: string; evidence: Evidence[] }[];
+  improvements: { issue: string; fix: string; evidence: Evidence[] }[];
+  perQuestion: { turnId: string; score: number; note: string; betterAnswer: string }[];
+}
+
+export interface ScoreBreakdown {
+  total: number;
+  criteria: { id: string; weight: number; score: number; points: number }[];
+}
+
+export interface EvaluationView {
+  evaluation: PhaseEvaluation;
+  score: ScoreBreakdown;
+  criteria: { id: string; name: string; weight: number }[];
+}
+
+export type JobState = 'queued' | 'running' | 'succeeded' | 'failed';
+
+/** One event of a job stream (docs/web-api.md, Jobs and events). */
+export type JobEvent =
+  | { id: number; event: 'status'; data: { stage: string; message: string } }
+  | { id: number; event: 'plan'; data: { topicsCount: number } }
+  | { id: number; event: 'question'; data: { turn: Turn; number: number; max: number } }
+  | { id: number; event: 'result'; data: { phase: TurnPhase; score: number | null; combined: number | null } }
+  | { id: number; event: 'error'; data: { code: string; detail: string; issues: ProblemIssue[] } };
+
+export interface JobView {
+  id: string;
+  sessionId: string;
+  kind: string;
+  state: JobState;
+  createdAt: string;
+  finishedAt: string | null;
+  events: JobEvent[];
+}
+
+export interface JobWatch {
+  /** Every event, in order; `result` and `error` end the job. */
+  onEvent(event: JobEvent): void;
+  /** The job is gone (expired or unknown) before it ended: reload the state from the session routes. */
+  onLost(): void;
+}

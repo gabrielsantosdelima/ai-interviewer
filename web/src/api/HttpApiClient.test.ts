@@ -103,4 +103,48 @@ describe('HttpApiClient', () => {
     await new HttpApiClient({ fetch: stub.fetch }).createSession({ label: 'Payments JD' });
     expect(JSON.parse(String(stub.calls[0]!.init.body))).toEqual({ label: 'Payments JD', force: false });
   });
+
+  it('posts a spoken answer with voice metadata and never an edited flag', async () => {
+    const stub = fakeFetch({ [`POST /api/sessions/s1/turns/p1/answer`]: () => json({ turn: {}, words: 3, seconds: 9, budget: {} }) });
+    await new HttpApiClient({ fetch: stub.fetch }).answerTurn('s1', 'p1', {
+      text: 'edited text',
+      voice: { rawTranscript: 'raw text', audioSeconds: 9, engine: 'web-speech', edited: true } as never,
+    });
+    expect(JSON.parse(String(stub.calls[0]!.init.body))).toEqual({
+      text: 'edited text',
+      skip: false,
+      voice: { rawTranscript: 'raw text', audioSeconds: 9, engine: 'web-speech' },
+    });
+    expect((stub.calls[0]!.init.headers as Record<string, string>)['X-Interviewer']).toBe('1');
+  });
+
+  it('follows a job over SSE without custom headers and stops after the result', async () => {
+    const listeners = new Map<string, (e: MessageEvent<string>) => void>();
+    const source = { readyState: 1, onerror: null as ((e: Event) => void) | null, close: vi.fn(), addEventListener: (t: string, l: (e: MessageEvent<string>) => void) => listeners.set(t, l) };
+    const urls: string[] = [];
+    const client = new HttpApiClient({ fetch: fakeFetch({}).fetch, eventSource: (url) => (urls.push(url), source) });
+    const events: unknown[] = [];
+    client.watchJob('job-1', { onEvent: (e) => events.push(e), onLost: vi.fn() });
+    expect(urls).toEqual(['/api/jobs/job-1/events']);
+
+    const send = (type: string, data: unknown, id: string) =>
+      listeners.get(type)!(new MessageEvent(type, { data: JSON.stringify(data), lastEventId: id }));
+    send('status', { stage: 'evaluating', message: 'reading' }, '1');
+    send('result', { phase: 'pitch', score: 65, combined: null }, '2');
+    send('status', { stage: 'late', message: 'ignored' }, '3');
+    expect(events).toEqual([
+      { id: 1, event: 'status', data: { stage: 'evaluating', message: 'reading' } },
+      { id: 2, event: 'result', data: { phase: 'pitch', score: 65, combined: null } },
+    ]);
+    expect(source.close).toHaveBeenCalled();
+  });
+
+  it('reports a job that expired while the stream was closed as lost', async () => {
+    const source = { readyState: 2, onerror: null as ((e: Event) => void) | null, close: vi.fn(), addEventListener: vi.fn() };
+    const client = new HttpApiClient({ fetch: fakeFetch({}).fetch, eventSource: () => source });
+    const onLost = vi.fn();
+    client.watchJob('gone', { onEvent: vi.fn(), onLost });
+    source.onerror!(new Event('error'));
+    await vi.waitFor(() => expect(onLost).toHaveBeenCalled());
+  });
 });
