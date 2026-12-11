@@ -1,0 +1,94 @@
+/* Interview room and feedback: only what the pitch room's classes (Pitch.module.css) do not cover. Tokens of base.css only. */
+
+/* Pace: three facts in one row, wrapping on a phone. Never a score, a topic or a kind. */
+.pace {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3) var(--s-6);
+  margin: 0;
+}
+
+.pace > div {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+}
+
+.pace dt {
+  color: var(--p-muted);
+  font-size: var(--t-label);
+}
+
+.pace dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.questionHead:focus {
+  outline: 2px solid var(--p-action);
+  outline-offset: 4px;
+}
+
+.hits {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding-left: var(--s-5);
+}
+
+/* Feedback: three scores side by side, stacked on a phone. */
+.scores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--s-5);
+  margin: 0;
+}
+
+.scores > div {
+  display: grid;
+  gap: var(--s-1);
+  align-content: start;
+  min-width: 0;
+}
+
+.scores dt {
+  color: var(--p-muted);
+  font-size: var(--t-label);
+}
+
+.scores dd {
+  margin: 0;
+}
+
+.turns {
+  display: grid;
+  gap: var(--s-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.turns > li {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.raw {
+  max-height: 480px;
+  margin: 0;
+  padding: var(--s-4);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--p-bg);
+  font-family: var(--font-mono);
+  font-size: var(--t-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.path {
+  overflow-wrap: anywhere;
+}

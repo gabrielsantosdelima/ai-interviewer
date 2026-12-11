@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/ApiError';
 import { useApi } from '../../api/ApiContext';
-import type { DoctorItem, EvaluationView, ProblemIssue, Turn } from '../../api/types';
+import type { DoctorItem, EvaluationView, ProblemIssue, Turn, TurnPhase } from '../../api/types';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import styles from './Pitch.module.css';
 
@@ -13,16 +13,21 @@ type Phase =
   | { kind: 'rejected'; detail: string; issues: ProblemIssue[] }
   | { kind: 'failed'; error: unknown };
 
-/** Starts the pitch evaluation job and follows it over SSE until the Core stored a score. */
+/**
+ * Starts the evaluation job of a phase and follows it over SSE until the Core stored a score. The pitch shows its recorded
+ * answer; the interview (feedback screen) has none to show.
+ */
 export function EvaluationPanel({
   sessionId,
+  phase: subject = 'pitch',
   turn,
   autoStart,
   onResult,
   onLost,
 }: {
   sessionId: string;
-  turn: Turn;
+  phase?: TurnPhase;
+  turn?: Turn;
   autoStart: boolean;
   onResult: (view: EvaluationView) => void;
   onLost: () => void;
@@ -50,7 +55,7 @@ export function EvaluationPanel({
     setPhase({ kind: 'running', steps: ['Starting the evaluation.'] });
     let jobId: string;
     try {
-      jobId = (await api.evaluate(sessionId, 'pitch')).jobId;
+      jobId = (await api.evaluate(sessionId, subject)).jobId;
     } catch (e) {
       if (e instanceof ApiError && e.code === 'judgment_unavailable') {
         await unavailable(e.detail);
@@ -66,7 +71,7 @@ export function EvaluationPanel({
         if (event.event === 'status') {
           setPhase((p) => (p.kind === 'running' ? { kind: 'running', steps: [...p.steps, event.data.message] } : p));
         } else if (event.event === 'result') {
-          api.getEvaluation(sessionId, 'pitch').then(
+          api.getEvaluation(sessionId, subject).then(
             (view) => (view ? onResult(view) : onLost()),
             (error: unknown) => setPhase({ kind: 'failed', error }),
           );
@@ -85,7 +90,7 @@ export function EvaluationPanel({
       },
       onLost,
     });
-  }, [api, sessionId, onResult, onLost, unavailable]);
+  }, [api, sessionId, subject, onResult, onLost, unavailable]);
 
   useEffect(() => {
     if (autoStart && !started.current) {
@@ -98,19 +103,23 @@ export function EvaluationPanel({
 
   return (
     <div className={styles.panel}>
-      <h2 id="eval-h">Pitch evaluation</h2>
+      <h2 id="eval-h">{subject === 'pitch' ? 'Pitch' : 'Interview'} evaluation</h2>
       <div className={`card ${styles.room}`}>
-        <div className={styles.answered}>
-          <p className="field__label">Your recorded answer</p>
-          <p className={styles.answerText}>{turn.answer}</p>
-        </div>
+        {turn ? (
+          <div className={styles.answered}>
+            <p className="field__label">Your recorded answer</p>
+            <p className={styles.answerText}>{turn.answer}</p>
+          </div>
+        ) : null}
 
         {phase.kind === 'ready' ? (
           <div className={styles.block}>
-            <p>Your answer is recorded. The pitch is not scored yet.</p>
+            <p>
+              {subject === 'pitch' ? 'Your answer is recorded.' : 'Your answers are recorded.'} The {subject} is not scored yet.
+            </p>
             <div className="btn-row">
               <button type="button" className="btn btn--primary" onClick={() => void start()}>
-                Evaluate the pitch
+                Evaluate the {subject}
               </button>
             </div>
           </div>
@@ -130,7 +139,8 @@ export function EvaluationPanel({
         {phase.kind === 'unavailable' ? (
           <div className={styles.block}>
             <div className="notice notice--bad" role="alert">
-              <p>The evaluator is not available, so the pitch cannot be scored yet. Your answer is saved.</p>
+              <p>The evaluator is not available, so the {subject} cannot be scored yet.{' '}
+                {subject === 'pitch' ? 'Your answer is saved.' : 'Your answers are saved.'}</p>
               <p>{phase.reason}</p>
             </div>
             {phase.fixes.length > 0 ? (
@@ -163,7 +173,7 @@ export function EvaluationPanel({
             <div className="notice notice--bad" role="alert">
               <p>
                 The evaluation did not pass the Core&apos;s checks after 2 corrections. Your answer is saved and the
-                attempt stays in the pitch.
+                attempt stays in the {subject}.
               </p>
               <p>{phase.detail}</p>
               {phase.issues.length > 0 ? (

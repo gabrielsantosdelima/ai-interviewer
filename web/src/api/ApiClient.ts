@@ -2,7 +2,11 @@ import type {
   AnswerRequest,
   AnswerResult,
   AppConfig,
+  BudgetView,
   CvImportResult,
+  DocResult,
+  InterviewPlan,
+  ReportView,
   CvView,
   DoctorItem,
   EvaluationView,
@@ -41,6 +45,23 @@ export interface ApiClient {
   /** Records the pitch question (idempotent: an existing `p1` is returned as it is). */
   pitchQuestion(id: string): Promise<Turn>;
   answerTurn(id: string, turnId: string, request: AnswerRequest): Promise<AnswerResult>;
+  /** Skips an open interview question. */
+  skipTurn(id: string, turnId: string): Promise<AnswerResult>;
+
+  /** Saves the job description (after the pitch is evaluated, until the first interview question). */
+  saveJd(id: string, text: string): Promise<DocResult>;
+  /** Saves the optional extras (before the first interview question; 409 after). */
+  saveExtras(id: string, text: string): Promise<DocResult>;
+  /** Job: the interviewer proposes the hidden plan; its events carry only `plan {topicsCount}`. */
+  planInterview(id: string): Promise<{ jobId: string }>;
+  /** Job: the next question, emitted only once the Core recorded it. */
+  nextQuestion(id: string): Promise<{ jobId: string }>;
+  /** Skips the open question (if any) and ends the interviewer process. */
+  stopInterview(id: string): Promise<BudgetView>;
+  /** The topic plan, or null while it is hidden (403 until the session is done). */
+  getPlan(id: string): Promise<InterviewPlan | null>;
+  /** Renders and writes report.md (409 before any evaluation). */
+  getReport(id: string): Promise<ReportView>;
 
   /** Starts the evaluation job of a phase; its progress comes from {@link watchJob}. */
   evaluate(id: string, phase: TurnPhase): Promise<{ jobId: string }>;

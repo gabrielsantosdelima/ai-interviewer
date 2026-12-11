@@ -4,15 +4,19 @@ import type {
   AnswerRequest,
   AnswerResult,
   AppConfig,
+  BudgetView,
   CvImportResult,
   CvView,
+  DocResult,
   DoctorItem,
   EvaluationView,
   HistoryResponse,
+  InterviewPlan,
   JobEvent,
   JobView,
   JobWatch,
   ProblemIssue,
+  ReportView,
   Session,
   SessionState,
   Turn,
@@ -32,6 +36,8 @@ export interface EventSourceLike {
 export type EventSourceFactory = (url: string) => EventSourceLike;
 
 const jobEventNames = ['status', 'plan', 'question', 'result', 'error'] as const;
+// After these a job has nothing more to say: plan and next end with their one event, evaluate with result or error.
+const terminalEvents: ReadonlySet<string> = new Set(['plan', 'question', 'result', 'error']);
 const closedState = 2; // EventSource.CLOSED
 const enc = encodeURIComponent;
 
@@ -140,6 +146,39 @@ export class HttpApiClient implements ApiClient {
     return this.json(`/sessions/${enc(id)}/turns/${enc(turnId)}/answer`, { method: 'POST', json: body });
   }
 
+  skipTurn(id: string, turnId: string): Promise<AnswerResult> {
+    return this.json(`/sessions/${enc(id)}/turns/${enc(turnId)}/answer`, { method: 'POST', json: { skip: true } });
+  }
+
+  saveJd(id: string, text: string): Promise<DocResult> {
+    return this.json(`/sessions/${enc(id)}/jd`, { method: 'PUT', json: { text } });
+  }
+
+  saveExtras(id: string, text: string): Promise<DocResult> {
+    return this.json(`/sessions/${enc(id)}/extras`, { method: 'PUT', json: { text } });
+  }
+
+  planInterview(id: string): Promise<{ jobId: string }> {
+    return this.json(`/sessions/${enc(id)}/interview/plan`, { method: 'POST' });
+  }
+
+  nextQuestion(id: string): Promise<{ jobId: string }> {
+    return this.json(`/sessions/${enc(id)}/interview/next`, { method: 'POST' });
+  }
+
+  async stopInterview(id: string): Promise<BudgetView> {
+    return (await this.json<{ budget: BudgetView }>(`/sessions/${enc(id)}/interview/stop`, { method: 'POST' })).budget;
+  }
+
+  async getPlan(id: string): Promise<InterviewPlan | null> {
+    const response = await this.request(`/sessions/${enc(id)}/plan`, { allow: [403] });
+    return response.status === 403 ? null : ((await response.json()) as InterviewPlan);
+  }
+
+  getReport(id: string): Promise<ReportView> {
+    return this.json(`/sessions/${enc(id)}/report`);
+  }
+
   evaluate(id: string, phase: TurnPhase): Promise<{ jobId: string }> {
     return this.json(`/sessions/${enc(id)}/evaluate`, { method: 'POST', json: { phase } });
   }
@@ -176,7 +215,7 @@ export class HttpApiClient implements ApiClient {
         } catch {
           return;
         }
-        if (name === 'result' || name === 'error') stop();
+        if (terminalEvents.has(name)) stop();
         watch.onEvent({ id: Number(message.lastEventId) || 0, event: name, data } as JobEvent);
       });
     }
@@ -185,7 +224,7 @@ export class HttpApiClient implements ApiClient {
       stop();
       this.getJob(jobId).then(
         (job) => {
-          const last = job?.events.filter((e) => e.event === 'result' || e.event === 'error').at(-1);
+          const last = job?.events.filter((e) => terminalEvents.has(e.event)).at(-1);
           if (last) watch.onEvent(last);
           else watch.onLost();
         },

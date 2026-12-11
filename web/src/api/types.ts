@@ -112,6 +112,35 @@ export interface BudgetView {
   maxQuestions: number;
   verdict: BudgetVerdict;
   pace: BudgetPace;
+  /** Plan topic ids never asked about: present only once the session is done (the plan is hidden before). */
+  uncoveredTopics?: string[];
+  /** Questions per kind: present only once the session is done. */
+  kindCounts?: Record<string, number>;
+}
+
+/** What PUT jd / extras answer: a short text or an injection hit is a field, not an error. */
+export interface DocResult {
+  chars: number;
+  short: boolean;
+  hits: InjectionHit[];
+}
+
+export interface PlanTopic {
+  id: string;
+  name: string;
+  source: 'jd' | 'extras' | 'cv';
+  priority: number;
+}
+
+/** The hidden topic plan; readable only once the session is done. */
+export interface InterviewPlan {
+  schemaVersion: number;
+  topics: PlanTopic[];
+}
+
+export interface ReportView {
+  path: string;
+  content: string;
 }
 
 export interface SessionState {
@@ -243,7 +272,7 @@ export interface JobView {
 }
 
 export interface JobWatch {
-  /** Every event, in order; `result` and `error` end the job. */
+  /** Every event, in order; `plan`, `question`, `result` and `error` end the job. */
   onEvent(event: JobEvent): void;
   /** The job is gone (expired or unknown) before it ended: reload the state from the session routes. */
   onLost(): void;
