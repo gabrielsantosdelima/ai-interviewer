@@ -1,0 +1,196 @@
+/* Pitch room: one card per step, on the tokens and classes of base.css (no new colours, fonts or radii). */
+.room {
+  display: grid;
+  gap: var(--s-5);
+  min-width: 0;
+}
+
+.attempt {
+  overflow-wrap: anywhere;
+}
+
+/* The recorded question, exactly as the Core stored it. */
+.question {
+  font-family: var(--font-display);
+  font-size: var(--t-h3);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.block {
+  display: grid;
+  gap: var(--s-4);
+  min-width: 0;
+}
+
+.glyph {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.recLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-3);
+}
+
+.timer {
+  font-family: var(--font-mono);
+  font-size: var(--t-h3);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Live text: the finals in the ink, the current guess in the muted grey and italic, so it reads as not settled. */
+.live {
+  min-height: 160px;
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--p-bg);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.interim {
+  color: var(--p-muted);
+  font-style: italic;
+}
+
+.answered {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.answerText {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.steps,
+.fixes {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+  padding-left: var(--s-5);
+}
+
+.fixes code {
+  overflow-wrap: anywhere;
+}
+
+/* Score card. */
+.score {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-1);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.score > :first-child {
+  font-size: var(--t-h2);
+  font-weight: 500;
+  line-height: 1;
+}
+
+.scoreOf {
+  color: var(--p-muted);
+  font-size: var(--t-lead);
+}
+
+.tableWrap {
+  min-width: 0;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table th:first-child {
+  padding-left: 0;
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-right: 0;
+}
+
+.table thead th {
+  color: var(--p-muted);
+  font-size: var(--t-label);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.table tbody th {
+  font-weight: 400;
+}
+
+.table td {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.findings {
+  display: grid;
+  gap: var(--s-5);
+  margin: 0;
+  padding-left: var(--s-5);
+}
+
+.findings li {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.findingTitle {
+  font-weight: 500;
+}
+
+.quote {
+  margin: 0;
+  padding-left: var(--s-4);
+  border-left: 2px solid var(--line-strong);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 639px) {
+  .table thead th:nth-child(2),
+  .table td:nth-child(2) {
+    display: none;
+  }
+
+  .score > :first-child {
+    font-size: var(--t-h2);
+  }
+}
+
+/* Each step: its h2 and its card, across the full container. */
+.panel {
+  display: grid;
+  gap: var(--s-4);
+  justify-self: stretch;
+  width: 100%;
+  min-width: 0;
+
+}

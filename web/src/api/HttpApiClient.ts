@@ -1,17 +1,39 @@
 import type { ApiClient } from './ApiClient';
 import { ApiError } from './ApiError';
 import type {
+  AnswerRequest,
+  AnswerResult,
   AppConfig,
   CvImportResult,
   CvView,
   DoctorItem,
+  EvaluationView,
   HistoryResponse,
+  JobEvent,
+  JobView,
+  JobWatch,
   ProblemIssue,
   Session,
   SessionState,
+  Turn,
+  TurnPhase,
 } from './types';
 
 type FetchLike = typeof fetch;
+
+/** The part of `EventSource` the client uses; tests pass a fake. */
+export interface EventSourceLike {
+  readonly readyState: number;
+  addEventListener(type: string, listener: (event: MessageEvent<string>) => void): void;
+  onerror: ((event: Event) => void) | null;
+  close(): void;
+}
+
+export type EventSourceFactory = (url: string) => EventSourceLike;
+
+const jobEventNames = ['status', 'plan', 'question', 'result', 'error'] as const;
+const closedState = 2; // EventSource.CLOSED
+const enc = encodeURIComponent;
 
 interface RequestOptions {
   method?: string;
@@ -28,10 +50,12 @@ interface RequestOptions {
 export class HttpApiClient implements ApiClient {
   private readonly base: string;
   private readonly fetchImpl: FetchLike;
+  private readonly eventSource: EventSourceFactory;
 
-  constructor(options: { baseUrl?: string; fetch?: FetchLike } = {}) {
+  constructor(options: { baseUrl?: string; fetch?: FetchLike; eventSource?: EventSourceFactory } = {}) {
     this.base = (options.baseUrl ?? '').replace(/\/$/, '') + '/api';
     this.fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
+    this.eventSource = options.eventSource ?? ((url) => new EventSource(url));
   }
 
   doctor(): Promise<DoctorItem[]> {
@@ -79,8 +103,96 @@ export class HttpApiClient implements ApiClient {
   }
 
   async abandonSession(id: string): Promise<Session> {
-    const result = await this.json<{ session: Session }>(`/sessions/${encodeURIComponent(id)}/abandon`, { method: 'POST' });
+    const result = await this.json<{ session: Session }>(`/sessions/${enc(id)}/abandon`, { method: 'POST' });
     return result.session;
+  }
+
+  getSession(id: string): Promise<SessionState> {
+    return this.json(`/sessions/${enc(id)}`);
+  }
+
+  async pauseSession(id: string): Promise<Session> {
+    return (await this.json<{ session: Session }>(`/sessions/${enc(id)}/pause`, { method: 'POST' })).session;
+  }
+
+  async resumeSession(id: string): Promise<Session> {
+    return (await this.json<{ session: Session }>(`/sessions/${enc(id)}/resume`, { method: 'POST' })).session;
+  }
+
+  getTranscript(id: string, phase?: TurnPhase): Promise<Turn[]> {
+    return this.json(`/sessions/${enc(id)}/transcript${phase ? `?phase=${phase}` : ''}`);
+  }
+
+  async pitchQuestion(id: string): Promise<Turn> {
+    return (await this.json<{ turn: Turn }>(`/sessions/${enc(id)}/pitch/question`, { method: 'POST' })).turn;
+  }
+
+  answerTurn(id: string, turnId: string, request: AnswerRequest): Promise<AnswerResult> {
+    // Only the fields the host accepts: text, skip and, for a spoken pitch, voice without `edited`.
+    const body: { text: string; skip: false; voice?: AnswerRequest['voice'] } = { text: request.text, skip: false };
+    if (request.voice) {
+      body.voice = {
+        rawTranscript: request.voice.rawTranscript,
+        audioSeconds: request.voice.audioSeconds,
+        engine: request.voice.engine,
+      };
+    }
+    return this.json(`/sessions/${enc(id)}/turns/${enc(turnId)}/answer`, { method: 'POST', json: body });
+  }
+
+  evaluate(id: string, phase: TurnPhase): Promise<{ jobId: string }> {
+    return this.json(`/sessions/${enc(id)}/evaluate`, { method: 'POST', json: { phase } });
+  }
+
+  async getEvaluation(id: string, phase: TurnPhase): Promise<EvaluationView | null> {
+    const response = await this.request(`/sessions/${enc(id)}/evaluation/${phase}`, { allow: [404] });
+    return response.status === 404 ? null : ((await response.json()) as EvaluationView);
+  }
+
+  async getJob(jobId: string): Promise<JobView | null> {
+    const response = await this.request(`/jobs/${enc(jobId)}`, { allow: [404] });
+    return response.status === 404 ? null : ((await response.json()) as JobView);
+  }
+
+  /**
+   * The event stream is a plain same-origin GET: `EventSource` cannot set headers, and a GET needs no `X-Interviewer`
+   * (docs/web-api.md). The browser reconnects by itself with `Last-Event-ID`, so the host replays only what was
+   * missed. When the stream closes for good (the job expired: 404), the snapshot decides: a finished job replays its
+   * last event, an unknown one is lost and the screen reloads the Core's state.
+   */
+  watchJob(jobId: string, watch: JobWatch): () => void {
+    let done = false;
+    const source = this.eventSource(`${this.base}/jobs/${enc(jobId)}/events`);
+    const stop = () => {
+      done = true;
+      source.close();
+    };
+    for (const name of jobEventNames) {
+      source.addEventListener(name, (message) => {
+        if (done) return;
+        let data: unknown;
+        try {
+          data = JSON.parse(message.data);
+        } catch {
+          return;
+        }
+        if (name === 'result' || name === 'error') stop();
+        watch.onEvent({ id: Number(message.lastEventId) || 0, event: name, data } as JobEvent);
+      });
+    }
+    source.onerror = () => {
+      if (done || source.readyState !== closedState) return; // the browser is reconnecting
+      stop();
+      this.getJob(jobId).then(
+        (job) => {
+          const last = job?.events.filter((e) => e.event === 'result' || e.event === 'error').at(-1);
+          if (last) watch.onEvent(last);
+          else watch.onLost();
+        },
+        () => watch.onLost(),
+      );
+    };
+    return stop;
   }
 
   history(): Promise<HistoryResponse> {
