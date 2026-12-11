@@ -1,0 +1,109 @@
+.header {
+  position: relative;
+  border-bottom: 1px solid var(--line);
+  background: var(--p-bg);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--s-5);
+  min-height: var(--nav);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--btn-h);
+  color: var(--p-ink);
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  gap: var(--s-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.navLink {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--btn-h);
+  color: var(--p-muted);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--m-out) var(--ease);
+}
+
+/* The drawn underline, 4px under the word. */
+.navLink::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 8px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform var(--m-out) var(--ease);
+}
+
+.navLink:hover,
+.navLink:focus-visible {
+  color: var(--p-ink);
+  transition-duration: var(--m-in);
+}
+
+.navLink:hover::after,
+.navLink:focus-visible::after {
+  transform: scaleX(1);
+  transform-origin: left;
+  transition-duration: var(--m-in);
+}
+
+/* The current page: a 2px bar under its word. */
+.navLink[aria-current='page'] {
+  color: var(--p-ink);
+}
+
+.navLink[aria-current='page']::after {
+  height: 2px;
+  background: var(--p-accent);
+  transform: scaleX(1);
+}
+
+@media (max-width: 639px) {
+  .bar {
+    gap: 0 var(--s-3);
+  }
+
+  .brand {
+    font-size: 16px;
+  }
+
+  .nav {
+    gap: var(--s-4);
+  }
+
+}
+
+@media (max-width: 359px) {
+  .nav {
+    gap: var(--s-3);
+  }
+
+  .navLink {
+    font-size: 14px;
+  }
+}

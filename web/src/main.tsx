@@ -1,12 +1,18 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
+import { ApiProvider } from './api/ApiContext';
+import { HttpApiClient } from './api/HttpApiClient';
 import { App } from './App';
+import './styles/tokens.css';
+import './styles/base.css';
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.body).render(
   <StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
+    <ApiProvider client={new HttpApiClient()}>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </ApiProvider>
   </StrictMode>,
 );
