@@ -1,0 +1,26 @@
+/*
+  Design tokens, dealt once in V2 and never edited: later phases add no colours, fonts or radii.
+  Kind: software (data-type="software"), trade "developer tool".
+  Palette: forest-pale-lime ("Forest and lime": dark green ground, lime accent; first of the deal).
+  Pairing: instrument (Instrument Sans + DM Mono; first of the deal). Self-hosted from public/fonts/ (OFL 1.1),
+  no Google Fonts link: the web host's CSP allows font-src 'self' only.
+  Radius: sharp (4 / 6 / 8, set in base.css).
+  Commands, from web/:
+    node <taste-skill>/scripts/start.mjs deal --page software --trade "developer tool" --history .taste-skill/history.json
+    node <taste-skill>/scripts/start.mjs css --page software --palette forest-pale-lime --type instrument --radius sharp --history .taste-skill/history.json
+  The :root block below is the css command's output as printed.
+*/
+:root {
+  --p-bg: #0f1f10; --p-surface: #162a17; --p-ink: #ffffff; --p-muted: #9aa39a;
+  --p-accent: #c6f19d; --p-accent-ink: #0f1f10; --p-action: #c6f19d; --p-action-ink: #0f1f10;
+  --p-inv-bg: #ffffff; --p-inv-surface: #ecedec; --p-inv-ink: #0f1f10; --p-inv-muted: #606c60;
+  --p-inv-accent: #0f1f10; --p-inv-accent-ink: #ffffff; --p-inv-action: #0f1f10; --p-inv-action-ink: #ffffff;
+  --font-display: "Instrument Sans", system-ui, sans-serif;
+  --font-text: "Instrument Sans", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.028em;
+  --display-tracking-xl: -0.036em;
+  --display-stretch: 96%;
+  --ly-scale: 1.04;
+}

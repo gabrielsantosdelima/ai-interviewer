@@ -1,0 +1,206 @@
+/* Two cards on the 12-column grid: 5 + 7 from 1024, stacked below. */
+.split {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--s-5);
+  align-items: stretch;
+}
+
+.split > :first-child {
+  grid-column: span 7;
+}
+
+.split > :last-child {
+  grid-column: span 5;
+}
+
+.splitWideRight > :first-child {
+  grid-column: span 5;
+}
+
+.splitWideRight > :last-child {
+  grid-column: span 7;
+}
+
+@media (max-width: 1023px) {
+  .split > :first-child,
+  .split > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.split > :global(.card) {
+  display: grid;
+  gap: var(--s-5);
+  align-content: start;
+  min-width: 0;
+}
+
+/* Checks: one row each, a hairline between. */
+.checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check {
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-4) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.check:first-child {
+  padding-top: 0;
+}
+
+.check:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.checkHead > :global(.status) {
+  margin-left: var(--s-3);
+}
+
+.checkName {
+  font-weight: 500;
+}
+
+.checkBody {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+}
+
+.fix {
+  overflow-wrap: anywhere;
+}
+
+.fix code {
+  color: var(--p-accent);
+}
+
+.actions {
+  display: grid;
+  gap: var(--s-4);
+  margin-top: var(--s-5);
+  justify-items: start;
+}
+
+/* CV import. */
+.drop {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-5);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-md);
+  transition: border-color var(--m-out) var(--ease);
+}
+
+.dropActive {
+  border-color: var(--p-action);
+  border-style: solid;
+}
+
+.paste {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.feedback:empty {
+  display: none;
+}
+
+.hits {
+  display: grid;
+  gap: var(--s-2);
+  margin: var(--s-3) 0 0;
+  padding-left: var(--s-5);
+  overflow-wrap: anywhere;
+}
+
+.preview {
+  margin: 0;
+  padding: var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--p-bg);
+  font-size: var(--t-small);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.confirmed {
+  color: var(--status-ok);
+}
+
+/* Settings form. */
+.form {
+  display: grid;
+  gap: var(--s-5);
+  align-content: start;
+}
+
+.group {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.group > legend {
+  padding: 0;
+  margin-bottom: var(--s-2);
+}
+
+.pair {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.issues {
+  margin: 0;
+  padding-left: var(--s-7);
+}
+
+.formStatus:empty {
+  display: none;
+}
+
+.voice {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.consent {
+  display: grid;
+  gap: var(--s-3);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line);
+}
+
+/* On wide screens a long CV scrolls inside its frame; below, the page itself scrolls. */
+@media (min-width: 1280px) {
+  .preview {
+    max-height: min(70vh, 640px);
+    overflow: auto;
+  }
+}
+
+.step {
+  display: grid;
+  gap: var(--s-5);
+  padding-top: var(--s-6);
+  scroll-margin-top: var(--s-5);
+}
+
+.next {
+  display: grid;
+  gap: var(--s-4);
+  justify-items: start;
+  padding-top: var(--s-6);
+}

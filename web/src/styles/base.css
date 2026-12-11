@@ -1,0 +1,502 @@
+/*
+  The one design system of the app, on the dealt tokens (tokens.css). Primitives every screen shares live here as global
+  classes: one button pair (.btn--primary, .btn--secondary), one card (.card), one link look (.link), one field recipe,
+  one heading scale, one radius scale. Screens add layout only, in their CSS Modules. No new colours, fonts or radii.
+*/
+
+@font-face {
+  font-family: 'Instrument Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  font-stretch: 75% 100%;
+  src: url('/fonts/instrument-sans-latin-standard-normal.woff2') format('woff2-variations');
+}
+
+@font-face {
+  font-family: 'DM Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('/fonts/dm-mono-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'DM Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url('/fonts/dm-mono-latin-500-normal.woff2') format('woff2');
+}
+
+:root {
+  /* Radius: sharp. */
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+  --r-btn: 4px;
+
+  /* Spacing scale. */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+  --s-9: 96px;
+
+  --gut: 80px;
+  --nav: 72px;
+  --btn-h: 44px;
+  --field-h: 48px;
+
+  /* Hairline: the ink at 14%. Status: the accent for ok; one warm tint for a problem, always with a word beside it. */
+  --line: rgb(255 255 255 / 14%);
+  --line-strong: rgb(255 255 255 / 38%);
+  --status-ok: var(--p-accent);
+  --status-bad: #ffb4a6;
+
+  /* Heading scale: each level at least 1.3x the next. */
+  --t-h1: 48px;
+  --t-h2: 30px;
+  --t-h3: 20px;
+  --t-lead: 18px;
+  --t-body: 16px;
+  --t-small: 14px;
+  --t-label: 13px;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --m-in: 150ms;
+  --m-out: 120ms;
+  --m-press: 90ms;
+
+  color-scheme: dark;
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --gut: 48px;
+    --t-h1: 40px;
+    --t-h2: 28px;
+  }
+}
+
+@media (max-width: 639px) {
+  :root {
+    --gut: 24px;
+    --nav: 56px;
+    --t-h1: 34px;
+    --t-h2: 24px;
+    --t-h3: 18px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+html {
+  background: var(--p-bg);
+  scroll-padding-top: var(--s-5);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100svh;
+  background: var(--p-bg);
+  color: var(--p-ink);
+  font-family: var(--font-text);
+  font-size: var(--t-body);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-stretch: var(--display-stretch);
+  letter-spacing: var(--display-tracking);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--t-h1);
+  letter-spacing: var(--display-tracking-xl);
+  line-height: 1.08;
+}
+
+h2 {
+  font-size: var(--t-h2);
+}
+
+h3 {
+  font-size: var(--t-h3);
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+p {
+  margin: 0;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
+}
+
+.wrap {
+  width: min(100% - 2 * var(--gut), 1280px);
+  margin-inline: auto;
+}
+
+.muted {
+  color: var(--p-muted);
+}
+
+.lead {
+  font-size: var(--t-lead);
+  line-height: 1.6;
+  max-width: 62ch;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Focus: a 2px ring in the action colour, 2px off the control; it never animates. */
+:focus-visible {
+  outline: 2px solid var(--p-action);
+  outline-offset: 2px;
+}
+
+
+/* Skip link: out of the layout until the first Tab, then over the product name. */
+.skip-link {
+  position: absolute;
+  left: var(--gut);
+  top: var(--s-3);
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--btn-h);
+  padding: 0 var(--s-4);
+  border-radius: var(--r-btn);
+  background: var(--p-action);
+  color: var(--p-action-ink);
+  font-weight: 500;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: none;
+}
+
+/* Buttons: one pair. 44px high, 16px label, 24px side padding. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  min-height: var(--btn-h);
+  padding: 0 var(--s-5);
+  border: 1px solid transparent;
+  border-radius: var(--r-btn);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform var(--m-out) var(--ease),
+    background-color var(--m-out) var(--ease),
+    border-color var(--m-out) var(--ease),
+    color var(--m-out) var(--ease);
+}
+
+.btn--primary {
+  background: var(--p-action);
+  border-color: var(--p-action);
+  color: var(--p-action-ink);
+}
+
+.btn--secondary {
+  background: transparent;
+  border-color: var(--line-strong);
+  color: var(--p-ink);
+}
+
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    transition-duration: var(--m-in);
+  }
+
+  .btn--primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--p-action) 86%, var(--p-ink));
+    border-color: color-mix(in srgb, var(--p-action) 86%, var(--p-ink));
+  }
+
+  .btn--secondary:hover:not(:disabled) {
+    background: rgb(255 255 255 / 6%);
+    border-color: var(--p-ink);
+  }
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+  transition-duration: var(--m-press);
+}
+
+.btn-row {
+  justify-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  align-items: center;
+}
+
+@media (max-width: 639px) {
+  .btn-row .btn {
+    width: 100%;
+  }
+}
+
+/* Links: a faint 1px hairline at rest, an ink line that draws left to right on hover. */
+.link {
+  color: var(--p-action);
+  text-decoration: none;
+  background-image: linear-gradient(currentColor, currentColor), linear-gradient(rgb(198 241 157 / 35%), rgb(198 241 157 / 35%));
+  background-position: 0 100%, 0 100%;
+  background-repeat: no-repeat;
+  background-size: 0% 1px, 100% 1px;
+  transition: background-size var(--m-out) var(--ease);
+}
+
+.link:hover,
+.link:focus-visible {
+  background-size: 100% 1px, 100% 1px;
+  background-position: 0 100%, 0 100%;
+  transition-duration: var(--m-in);
+}
+
+/* A link outside running text keeps a 44px target. */
+.link--block {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--btn-h);
+  background-position: 0 calc(100% - 10px), 0 calc(100% - 10px);
+}
+
+.link--block:hover,
+.link--block:focus-visible {
+  background-position: 0 calc(100% - 10px), 0 calc(100% - 10px);
+}
+
+/* Card: the one card style. Never a card in a card. */
+.card {
+  background: var(--p-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: var(--s-6);
+}
+
+@media (max-width: 639px) {
+  .card {
+    padding: var(--s-5);
+  }
+}
+
+/* Fields: a visible label above, 48px controls, 16px text, the error under its field. */
+.field {
+  display: grid;
+  gap: var(--s-2);
+  align-content: start;
+}
+
+.field__label {
+  font-size: var(--t-small);
+  font-weight: 500;
+}
+
+.field__hint {
+  font-size: var(--t-small);
+  color: var(--p-muted);
+}
+
+.field__error {
+  font-size: var(--t-small);
+  color: var(--status-bad);
+}
+
+.input,
+.select,
+.textarea {
+  width: 100%;
+  min-height: var(--field-h);
+  padding: 0 var(--s-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  background: var(--p-bg);
+  color: var(--p-ink);
+  font: inherit;
+  font-size: 16px;
+  transition:
+    border-color 140ms var(--ease),
+    box-shadow 140ms var(--ease);
+}
+
+.textarea {
+  min-height: 200px;
+  padding: var(--s-3) var(--s-4);
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  border-color: var(--p-action);
+  box-shadow: 0 0 0 3px rgb(198 241 157 / 22%);
+}
+
+.input[aria-invalid='true'],
+.select[aria-invalid='true'],
+.textarea[aria-invalid='true'] {
+  border-color: var(--status-bad);
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+  min-height: var(--btn-h);
+  padding-top: 10px;
+  cursor: pointer;
+}
+
+.check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: var(--p-action);
+}
+
+/* Status words: never colour alone. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-label);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.status::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status--ok {
+  color: var(--status-ok);
+}
+
+.status--bad {
+  color: var(--status-bad);
+}
+
+.notice {
+  padding: var(--s-4);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--p-accent);
+  border-radius: var(--r-md);
+  background: var(--p-bg);
+}
+
+.notice--bad {
+  border-left-color: var(--status-bad);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-property: color, background-color, border-color, opacity !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+
+  .btn:hover:not(:disabled),
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
+
+  .btn--primary:active:not(:disabled) {
+    background: color-mix(in srgb, var(--p-action) 72%, var(--p-ink));
+  }
+}
+
+/* Meta text: dates, counts, file details. Grey is for labels and meta only; text people read stays in the ink. */
+.meta {
+  color: var(--p-muted);
+  font-size: var(--t-small);
+  line-height: 1.5;
+}
+
+/* The title of a card: one size for every card. */
+.card-title {
+  font-family: var(--font-display);
+  font-size: var(--t-lead);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+/* The head of a screen: the h1, its line and at most one action. */
+.hero-text {
+  display: grid;
+  gap: var(--s-4);
+  justify-items: start;
+}
+
+/* React mounts in #root; keep layout as if children were direct body children. */
+#root {
+  display: contents;
+}
