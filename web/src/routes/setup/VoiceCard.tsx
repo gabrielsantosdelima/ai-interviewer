@@ -30,8 +30,8 @@ export function VoiceCard({ config, onSaved }: { config: AppConfig; onSaved: (co
   }
 
   return (
-    <div className={`card ${styles.voice}`} data-ui="voice">
-      <p className="card-title">Voice answers</p>
+    <div className={styles.voice}>
+      <h3>Voice answers</h3>
       <p>
         <span className={`status ${supported ? 'status--ok' : 'status--bad'}`}>
           {supported ? 'Supported here' : 'Not supported here'}
@@ -51,11 +51,11 @@ export function VoiceCard({ config, onSaved }: { config: AppConfig; onSaved: (co
         </p>
         <div className="btn-row">
           {consent ? (
-            <button type="button" className="btn btn--secondary" onClick={() => setConsent(false)} disabled={busy}>
+            <button type="button" className="btn" onClick={() => setConsent(false)} disabled={busy}>
               Revoke consent
             </button>
           ) : (
-            <button type="button" className="btn btn--secondary" onClick={() => setConsent(true)} disabled={busy}>
+            <button type="button" className="btn" onClick={() => setConsent(true)} disabled={busy}>
               Allow the speech service
             </button>
           )}

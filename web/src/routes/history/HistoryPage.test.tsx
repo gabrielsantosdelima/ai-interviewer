@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FixtureApiClient } from '../../api/FixtureApiClient';
 import { emptyHistory, fixtureHistory } from '../../api/fixtures';
@@ -43,7 +43,7 @@ describe('History', () => {
     expect(row).toHaveTextContent('26 (minimum 20)');
 
     await userEvent.click(link);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Interview feedback' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Interview feedback' })).toBeInTheDocument());
   });
 
   it('draws the overall trend from the API values only', async () => {

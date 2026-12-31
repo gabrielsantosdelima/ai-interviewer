@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Dark mode in the web app: follows the system preference, or the choice made with the header button.
+- "Check again" on the Setup checks.
+
+### Changed
+
+- Web app redesign: the interviewer's side and the candidate's side share the screen, with a new palette, typography and motion (reduced motion is respected). Literal quotes used as evidence are highlighted.
+- The web app opens on Setup while a check is failing and no attempt is unfinished; Attempt is the first screen once everything is ready.
+- README rewritten: what the project does, how to run it, screenshots.
+
 ## [0.2.0]
 
 ### Added

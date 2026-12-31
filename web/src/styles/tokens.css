@@ -1,26 +1,73 @@
 /*
-  Design tokens, dealt once in V2 and never edited: later phases add no colours, fonts or radii.
-  Kind: software (data-type="software"), trade "developer tool".
-  Palette: forest-pale-lime ("Forest and lime": dark green ground, lime accent; first of the deal).
-  Pairing: instrument (Instrument Sans + DM Mono; first of the deal). Self-hosted from public/fonts/ (OFL 1.1),
-  no Google Fonts link: the web host's CSP allows font-src 'self' only.
-  Radius: sharp (4 / 6 / 8, set in base.css).
-  Commands, from web/:
-    node <taste-skill>/scripts/start.mjs deal --page software --trade "developer tool" --history .taste-skill/history.json
-    node <taste-skill>/scripts/start.mjs css --page software --palette forest-pale-lime --type instrument --radius sharp --history .taste-skill/history.json
-  The :root block below is the css command's output as printed.
+  Design tokens: "the table". The interviewer sits on one side (ballpoint blue), the candidate on the other (paper).
+  The edge between them moves with whose turn it is (--edge in base.css). The highlighter is reserved for one meaning:
+  words quoted literally from the transcript, the CV or the job description.
+  --pen is a ground, --pen-ink is the same pen used for words and lines, --action is the ground of a primary button: one
+  blue in daylight, three at night so each keeps its contrast.
+  Type: Instrument Sans, one family with two voices. The interviewer speaks in its condensed cut, everything else is in
+  the normal width. DM Mono is only for code, paths and raw files. Both self-hosted (the host's CSP allows font-src 'self').
 */
+
 :root {
-  --p-bg: #0f1f10; --p-surface: #162a17; --p-ink: #ffffff; --p-muted: #9aa39a;
-  --p-accent: #c6f19d; --p-accent-ink: #0f1f10; --p-action: #c6f19d; --p-action-ink: #0f1f10;
-  --p-inv-bg: #ffffff; --p-inv-surface: #ecedec; --p-inv-ink: #0f1f10; --p-inv-muted: #606c60;
-  --p-inv-accent: #0f1f10; --p-inv-accent-ink: #ffffff; --p-inv-action: #0f1f10; --p-inv-action-ink: #ffffff;
-  --font-display: "Instrument Sans", system-ui, sans-serif;
-  --font-text: "Instrument Sans", system-ui, sans-serif;
+  color-scheme: light;
+  --pen: #1f3a9d;
+  --pen-ink: #1f3a9d;
+  --action: #1f3a9d;
+  --on-pen: #ffffff;
+  --on-pen-soft: #d3dbf5;
+  --on-pen-line: rgb(255 255 255 / 28%);
+
+  --paper: #f0f2f5;
+  --sheet: #ffffff;
+  --note: #dfe4ef;
+  --ink: #161a26;
+  --ink-soft: #545b6c;
+  --line: #cdd2dc;
+  --line-strong: #7d8596;
+
+  --marker: #f7f05a;
+  --on-marker: #161a26;
+  --bad: #ad2318;
+  --bad-ground: #fbe6e3;
+
+  --font: "Instrument Sans", system-ui, sans-serif;
   --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --display-weight: 500;
-  --display-tracking: -0.028em;
-  --display-tracking-xl: -0.036em;
-  --display-stretch: 96%;
-  --ly-scale: 1.04;
+}
+
+/* Night: the desk lamp is off, the paper goes dark, the interviewer stays blue. The system decides until the reader
+   chooses (data-theme, set by public/theme.js and ThemeToggle). The two blocks hold the same values. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --pen: #1b318a;
+    --pen-ink: #a9baff;
+    --action: #4160d6;
+    --paper: #171a23;
+    --sheet: #20242f;
+    --note: #282e3d;
+    --ink: #e9ecf3;
+    --ink-soft: #a5adbe;
+    --line: #333a4a;
+    --line-strong: #737d92;
+    --marker: #ede45a;
+    --bad: #ff9d90;
+    --bad-ground: #43211f;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --pen: #1b318a;
+  --pen-ink: #a9baff;
+  --action: #4160d6;
+  --paper: #171a23;
+  --sheet: #20242f;
+  --note: #282e3d;
+  --ink: #e9ecf3;
+  --ink-soft: #a5adbe;
+  --line: #333a4a;
+  --line-strong: #737d92;
+  --marker: #ede45a;
+  --bad: #ff9d90;
+  --bad-ground: #43211f;
 }

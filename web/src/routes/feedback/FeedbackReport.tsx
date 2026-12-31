@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Evidence, PhaseEvaluation } from '../../api/types';
-import { Section } from '../../components/Section';
+import { ScoreRuler } from '../../components/ScoreRuler';
+import { Block, Table } from '../../components/Table';
+import { Quote } from '../../components/Voice';
 import { clock } from '../interview/PaceIndicator';
 import styles from '../interview/Interview.module.css';
+import { CriteriaTable } from '../pitch/CriteriaTable';
 import pitch from '../pitch/Pitch.module.css';
 import type { FeedbackData } from './FeedbackPage';
+import { useCurrentSection } from './useCurrentSection';
 
 const sourceNames: Record<Evidence['source'], string> = {
   answer: 'Your answer',
@@ -32,34 +36,26 @@ function delta(value: number | null | undefined): string {
   return 'same as last';
 }
 
-function Score({ value, testId }: { value: number | null; testId: string }) {
-  return (
-    <p className={pitch.score}>
-      <span data-testid={testId}>{value ?? '–'}</span>
-      <span className={pitch.scoreOf}>/100</span>
-    </p>
-  );
-}
-
-function Quotes({ evidence }: { evidence: Evidence[] }) {
-  return (
-    <>
-      {evidence.map((e, j) => (
-        <div key={j}>
-          <p className="meta">{sourceNames[e.source]}</p>
-          <blockquote className={pitch.quote}>{e.quote}</blockquote>
-        </div>
-      ))}
-    </>
-  );
-}
+const sections: [id: string, title: string][] = [
+  ['scores-h', 'Attempt scores'],
+  ['fixes-h', 'Top 5 fixes'],
+  ['traps-h', 'Trap questions'],
+  ['incons-h', 'Possible inconsistencies with the CV and pitch'],
+  ['criteria-h', 'Interview criteria'],
+  ['plan-h', 'Topic plan'],
+  ['questions-h', 'Question by question'],
+  ['alerts-h', 'Attempt alerts'],
+  ['report-h', 'Attempt report'],
+];
+const sectionIds = sections.map(([id]) => id);
+const titleOf = Object.fromEntries(sections);
 
 /** Everything the evaluation and the Core said about the attempt; every number exactly as the API sent it. */
-export function FeedbackReport({ sessionId, data }: { sessionId: string; data: FeedbackData }) {
+export function FeedbackReport({ head, sessionId, data }: { head: ReactNode; sessionId: string; data: FeedbackData }) {
   const [rawOpen, setRawOpen] = useState(false);
+  const currentSection = useCurrentSection(sectionIds);
   const { session, budget } = data.state;
   const evaluation = data.interview.evaluation;
-  const names = new Map(data.interview.criteria.map((c) => [c.id, c.name]));
   const questions = data.turns.filter((t) => t.phase === 'interview');
   const byTurn = new Map(evaluation.perQuestion.map((q) => [q.turnId, q]));
   const numberOf = new Map(questions.map((t, i) => [t.id, i + 1]));
@@ -80,15 +76,34 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
   ];
 
   return (
-    <>
-      <Section labelledBy="scores-h">
-        <h2 id="scores-h">Attempt scores</h2>
-        <div className={`card ${pitch.room}`} data-ui="room">
+    <Table
+      turn="report"
+      theirs={
+        <>
+          {head}
+          <p className="lead">{evaluation.summary}</p>
+        </>
+      }
+      foot={
+        <nav aria-label="Feedback sections">
+          <ul className={styles.index}>
+            {sections.map(([id, title]) => (
+              <li key={id}>
+                <a href={`#${id}`} aria-current={currentSection === id ? 'true' : undefined}>
+                  {title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      }
+    >
+      <Block id="scores-h" title={titleOf['scores-h']!}>
           <dl className={styles.scores}>
             <div>
               <dt>Overall</dt>
               <dd>
-                <Score value={session.scores.combined} testId="overall-score" />
+                <ScoreRuler value={session.scores.combined} testId="overall-score" main />
                 <p className="meta">
                   Pitch {session.scoreWeights.pitch}% and interview {session.scoreWeights.interview}%, {delta(data.row?.overallDelta)}
                 </p>
@@ -97,7 +112,7 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
             <div>
               <dt>Interview</dt>
               <dd>
-                <Score value={session.scores.interview} testId="interview-score" />
+                <ScoreRuler value={session.scores.interview} testId="interview-score" />
                 <p className="meta">
                   Weight {session.scoreWeights.interview}%, {delta(data.row?.interviewDelta)}
                 </p>
@@ -106,14 +121,14 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
             <div>
               <dt>Pitch</dt>
               <dd>
-                <Score value={session.scores.pitch} testId="pitch-score" />
+                <ScoreRuler value={session.scores.pitch} testId="pitch-score" />
                 <p className="meta">
                   Weight {session.scoreWeights.pitch}%, {delta(data.row?.pitchDelta)}
                 </p>
               </dd>
             </div>
           </dl>
-          <dl className={styles.pace}>
+          <dl className={styles.totals}>
             <div>
               <dt>Interview time</dt>
               <dd data-testid="duration">
@@ -127,39 +142,32 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
               </dd>
             </div>
           </dl>
-          <p>{evaluation.summary}</p>
-        </div>
-      </Section>
+      </Block>
 
-      <Section labelledBy="fixes-h">
-        <h2 id="fixes-h">Top 5 fixes</h2>
-        <div className={`card ${pitch.room}`} data-ui="room">
+      <Block id="fixes-h" title={titleOf['fixes-h']!}>
           <ol className={pitch.findings}>
             {evaluation.improvements.slice(0, 5).map((fix, i) => (
               <li key={i}>
-                <p className={pitch.findingTitle}>{fix.issue}</p>
-                {fix.evidence[0] ? <blockquote className={pitch.quote}>{fix.evidence[0].quote}</blockquote> : null}
+                <h3>{fix.issue}</h3>
+                {fix.evidence[0] ? <Quote>{fix.evidence[0].quote}</Quote> : null}
                 <p>Fix: {fix.fix}</p>
               </li>
             ))}
           </ol>
-        </div>
-      </Section>
+      </Block>
 
-      <Section labelledBy="traps-h">
-        <h2 id="traps-h">Trap questions</h2>
-        <div className={`card ${pitch.room}`} data-ui="room">
+      <Block id="traps-h" title={titleOf['traps-h']!}>
           {traps.length === 0 ? <p>No trap question was asked in this interview.</p> : null}
           <ul className={pitch.findings}>
             {traps.map((turn) => {
               const q = byTurn.get(turn.id);
               return (
                 <li key={turn.id}>
-                  <p className={pitch.findingTitle}>
+                  <h3>
                     Question {numberOf.get(turn.id)}: {turn.question}
-                  </p>
+                  </h3>
                   <p className="meta">{turn.skipped ? 'Skipped' : 'Your answer'}</p>
-                  {turn.answer ? <blockquote className={pitch.quote}>{turn.answer}</blockquote> : null}
+                  {turn.answer ? <Quote>{turn.answer}</Quote> : null}
                   {q ? (
                     <>
                       <p>{q.note}</p>
@@ -170,61 +178,33 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
               );
             })}
           </ul>
-        </div>
-      </Section>
+      </Block>
 
-      <Section labelledBy="incons-h">
-        <h2 id="incons-h">Possible inconsistencies with the CV and pitch</h2>
-        <div className={`card ${pitch.room}`} data-ui="room">
+      <Block id="incons-h" title={titleOf['incons-h']!}>
           {inconsistencies.length === 0 ? <p>The evaluation found no possible inconsistency.</p> : null}
           <ul className={pitch.findings}>
             {inconsistencies.map((item, i) => (
               <li key={i}>
-                <p className={pitch.findingTitle}>
+                <h3>
                   {item.from}, possibly inconsistent: {item.claim}
-                </p>
-                <Quotes evidence={item.evidence} />
+                </h3>
+                {item.evidence.map((e, j) => (
+                  <Quote key={j} source={sourceNames[e.source]}>
+                    {e.quote}
+                  </Quote>
+                ))}
                 <p>A question that would clear it up: {item.clarifyingQuestion}</p>
               </li>
             ))}
           </ul>
-        </div>
-      </Section>
+      </Block>
 
-      <Section labelledBy="criteria-h">
-        <h2 id="criteria-h">Interview criteria</h2>
-        <div className={`card ${pitch.room}`} data-ui="room">
-          <div className={pitch.tableWrap}>
-            <table className={pitch.table}>
-              <caption className="visually-hidden">Interview criteria</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Criterion</th>
-                  <th scope="col">Weight</th>
-                  <th scope="col">Score</th>
-                  <th scope="col">Points</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.interview.score.criteria.map((c) => (
-                  <tr key={c.id}>
-                    <th scope="row">{names.get(c.id) ?? c.id}</th>
-                    <td>{c.weight}</td>
-                    <td>{c.score}/10</td>
-                    <td>{c.points}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </Section>
+      <Block id="criteria-h" title={titleOf['criteria-h']!}>
+        <CriteriaTable view={data.interview} caption="Interview criteria" />
+      </Block>
 
-      <Section labelledBy="plan-h">
-        <h2 id="plan-h">Topic plan</h2>
-        <div className={`card ${pitch.room}`} data-ui="room">
+      <Block id="plan-h" title={titleOf['plan-h']!}>
           {data.plan ? (
-            <div className={pitch.tableWrap}>
               <table className={pitch.table}>
                 <caption className="visually-hidden">Topic plan of the interviewer</caption>
                 <thead>
@@ -246,16 +226,12 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
                   ))}
                 </tbody>
               </table>
-            </div>
           ) : (
             <p>The plan is not readable for this attempt.</p>
           )}
-        </div>
-      </Section>
+      </Block>
 
-      <Section labelledBy="questions-h">
-        <h2 id="questions-h">Question by question</h2>
-        <div className={`card ${pitch.room}`} data-ui="room">
+      <Block id="questions-h" title={titleOf['questions-h']!}>
           <ol className={styles.turns}>
             {questions.map((turn, i) => {
               const q = byTurn.get(turn.id);
@@ -268,8 +244,8 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
                     {turn.difficulty !== null ? `, difficulty ${turn.difficulty}` : ''}
                     {q ? `, score ${q.score}/10` : ''}
                   </p>
-                  <p className={pitch.findingTitle}>{turn.question}</p>
-                  {turn.skipped ? <p>Skipped.</p> : <blockquote className={pitch.quote}>{turn.answer}</blockquote>}
+                  <p className={styles.asked}>{turn.question}</p>
+                  {turn.skipped ? <p>Skipped.</p> : <blockquote className={styles.answer}>{turn.answer}</blockquote>}
                   {q ? (
                     <>
                       <p>{q.note}</p>
@@ -280,12 +256,9 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
               );
             })}
           </ol>
-        </div>
-      </Section>
+      </Block>
 
-      <Section labelledBy="alerts-h">
-        <h2 id="alerts-h">Attempt alerts</h2>
-        <div className={`card ${pitch.room}`} data-ui="room">
+      <Block id="alerts-h" title={titleOf['alerts-h']!}>
           {alerts.length === 0 ? (
             <p>No alerts for this attempt.</p>
           ) : (
@@ -295,21 +268,18 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
               ))}
             </ul>
           )}
-        </div>
-      </Section>
+      </Block>
 
-      <Section labelledBy="report-h">
-        <h2 id="report-h">Attempt report</h2>
-        <div className={`card ${pitch.room}`} data-ui="room">
+      <Block id="report-h" title={titleOf['report-h']!}>
           {data.report ? (
             <>
               <p>
-                Saved at <code className={styles.path}>{data.report.path}</code>
+                Saved at <code>{data.report.path}</code>
               </p>
               <div className="btn-row">
                 <button
                   type="button"
-                  className="btn btn--secondary"
+                  className="btn"
                   aria-expanded={rawOpen}
                   aria-controls="raw-report"
                   onClick={() => setRawOpen((open) => !open)}
@@ -329,13 +299,7 @@ export function FeedbackReport({ sessionId, data }: { sessionId: string; data: F
           ) : (
             <p>The report could not be written. Run <code>dotnet interviewer report {sessionId}</code> to try again.</p>
           )}
-        </div>
-        <div className="btn-row">
-          <Link to="/" className="btn btn--secondary">
-            Back to the start
-          </Link>
-        </div>
-      </Section>
-    </>
+      </Block>
+    </Table>
   );
 }

@@ -1,0 +1,63 @@
+.score {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  gap: var(--s-4);
+  align-items: end;
+}
+
+.number {
+  font-size: 36px;
+  font-weight: 600;
+  font-stretch: 75%;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.9;
+}
+
+.of {
+  color: var(--ink-soft);
+  font-size: var(--t-body);
+  font-weight: 500;
+}
+
+.main .number {
+  font-size: 72px;
+}
+
+/* 100 units: a tick every 10, the ends closed. */
+/* The pin travels in a full-width slide, so what sticks out past the end is clipped (with room for the pin itself). */
+.ruler {
+  overflow: clip;
+  overflow-clip-margin: 8px;
+  height: 26px;
+  border-bottom: 1.5px solid var(--ink);
+  background:
+    linear-gradient(var(--ink), var(--ink)) 100% 100% / 1.5px 14px no-repeat,
+    repeating-linear-gradient(to right, var(--ink) 0 1.5px, transparent 1.5px 10%) 0 100% / 100% 8px no-repeat;
+}
+
+.slide {
+  height: 100%;
+  animation: settle 1100ms var(--ease-table);
+}
+
+.pin {
+  display: block;
+  width: 12px;
+  height: 22px;
+  margin-left: -6px;
+  background: var(--pen-ink);
+  clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);
+}
+
+@keyframes settle {
+  from {
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 479px) {
+  .score {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-2);
+  }
+}

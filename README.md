@@ -1,151 +1,107 @@
 # ai-interviewer
 
-Turn Claude Code into a demanding, honest technical interviewer that scores you 0–100 with quoted evidence.
+A mock technical interview platform that runs on your computer. It interviews you from your own CV and a real job description, then scores you 0–100 with your own words as evidence.
 
 [![CI](https://github.com/gabrielsantosdelima/ai-interviewer/actions/workflows/ci.yml/badge.svg)](https://github.com/gabrielsantosdelima/ai-interviewer/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![.NET 10](https://img.shields.io/badge/.NET-10-512bd4.svg)](https://dotnet.microsoft.com/)
-[![Node 22](https://img.shields.io/badge/Node-22-339933.svg)](https://nodejs.org/)
-[![AGENTS.md](https://img.shields.io/badge/AGENTS.md-supported-green.svg)](AGENTS.md)
 
-## Why
+![The interview room: the question on the left, the typed answer on the right](docs/images/interview.png)
 
-Mock interviews with a friend are rare, and a plain chatbot tends to flatter you or invent feedback. This project is a personal technical-interview trainer that uses Claude Code as the engine and splits the work in two:
+## What it does
 
-- **The agent judges.** It plays a tech lead, writes every question from your own CV and the job description, and never coaches during the interview.
-- **Code checks.** A small .NET CLI keeps the clock, enforces the question budget, validates every evaluation and computes the score. Every score and every "possible inconsistency" must quote your answers, your CV or the job description literally, and the CLI rejects quotes it cannot find.
+An attempt has three steps, always in this order:
 
-What you get:
+1. **Pitch.** You answer "tell me about yourself", by voice or typed, and get a score.
+2. **Interview.** You paste a job description and answer 20–30 questions, with a 30-minute target. The questions come from your CV and that job description, not from a question bank, and some contain a false premise on purpose. There are no hints and no scores until the end.
+3. **Feedback.** You get an interview score, an overall score (pitch 20%, interview 80% by default), what to fix first, possible inconsistencies with your CV and a better answer for each question. The history compares your attempts.
 
-- A **pitch** ("tell me about yourself") scored 0–100 against explicit criteria, with inconsistency detection against your CV.
-- A **job-description-driven technical interview** of 20–30 questions generated from your context (CV, JD, extra topics). There is no fixed question bank.
-- A **final feedback** scored 0–100, with the top fixes, the traps you fell for and what to study next.
-- Pitch and interview scored separately, plus a **combined score** (default weights 20 / 80, configurable).
-- A history that shows your progress across attempts.
+AI and code have separate jobs:
 
-## What a session looks like
+| Who | Does what |
+|---|---|
+| Interviewer agent (Claude Code) | Plans the topics, asks the questions and follows up on your answers. |
+| Evaluator agent (Claude Code, separate context) | Rates each criterion of a fixed [rubric](rubric/rubric.v1.json) and quotes the evidence. |
+| .NET code | Keeps the clock and the question count, rejects any quote it cannot find in the source text, and computes the scores. |
 
-```text
-> /pitch acme
-Tell me about yourself, your experience and the projects you have worked on, briefly.
-> (you answer in one message)
-Pitch: 68/100 (+7 vs last)
-Fix first: (1) quantify impact ... (2) name your role in the migration ... (3) cut the intro
-Possible inconsistency: "I led the migration" vs CV "Took part in the migration"
-> /interview      (you paste the job description; the agent plans topics privately)
-Question 1: ...   (20-30 questions, ~1 minute each; "skip" and "stop" are always available)
-> /feedback       (runs automatically at the end)
-Interview: 61/100 · Overall: 62/100 · Report: me/sessions/<id>/report.md
-```
+## How to run
 
-## Requirements
+You need:
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) (`dotnet --version` prints 10.x)
-- [Claude Code](https://docs.claude.com/en/docs/claude-code) (`claude --version`)
-- Git (on Windows, Git for Windows provides the Git Bash that Claude Code uses for shell commands)
-- [Node.js 22](https://nodejs.org/) or newer, only for the web app
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [Node.js 22](https://nodejs.org/) or newer
+- [Claude Code](https://docs.claude.com/en/docs/claude-code), installed and logged in
+- Git (on Windows, Git for Windows)
+- Chrome or Edge, only to answer the pitch by voice
 
-## Quickstart
-
-PowerShell (Windows):
+**Windows (PowerShell)**
 
 ```powershell
 git clone https://github.com/gabrielsantosdelima/ai-interviewer.git
 cd ai-interviewer
 ./scripts/install-tool.ps1
-dotnet interviewer init
-claude
-# then, inside Claude Code: /setup
+./scripts/start-web.ps1
 ```
 
-Linux and macOS:
+**Linux and macOS**
 
 ```bash
 git clone https://github.com/gabrielsantosdelima/ai-interviewer.git
 cd ai-interviewer
 bash scripts/install-tool.sh
-dotnet interviewer init
-claude
-# then, inside Claude Code: /setup
+bash scripts/start-web.sh
 ```
 
-Inside Claude Code:
+Open <http://127.0.0.1:5080>. The first time, the app opens on **Setup**: create the workspace, import your CV (PDF, DOCX, TXT or MD) and wait until every check is ready. Then go to **Attempt** and start.
 
-| Command | What it does |
-|---|---|
-| `/setup` | Imports your CV (PDF or DOCX), checks the workspace, sets language and budget. |
-| `/pitch [label]` | Starts an attempt: the pitch question, scored 0–100. |
-| `/interview` | Asks for the job description (and optional extra topics), then runs the timed interview. |
-| `/feedback` | Final 0–100 evaluation and the report (runs automatically after the interview). |
-| `/history` | Score evolution across attempts. |
+To use another port, add `-Port 5090` (PowerShell) or `--port 5090` (bash). Ctrl+C stops the app.
 
-The order within an attempt is fixed: pitch, then interview, then feedback. See [docs/HOW-TO-RUN.md](docs/HOW-TO-RUN.md) for a step-by-step guide and troubleshooting.
+**In the terminal instead.** The same attempt runs inside Claude Code, without Node.js. After `install-tool`, run `dotnet interviewer init` and `claude`, then type `/setup`, `/pitch`, `/interview` and, at any time, `/history`. The feedback starts when the interview ends.
 
-## Web app
+Something failed? See the [step-by-step guide and troubleshooting](docs/HOW-TO-RUN.md).
 
-The same attempt (pitch, interview, feedback, history) in your browser, with the pitch answerable by voice. It runs on your machine only (`127.0.0.1`) over the same workspace as the CLI, and uses your Claude Code login for the interviewer and the evaluator.
+## Screenshots
 
-```powershell
-./scripts/start-web.ps1        # Linux and macOS: bash scripts/start-web.sh
-```
+The candidate, the job and the scores below are fictional sample data.
 
-Then open <http://127.0.0.1:5080>. The script checks Node and .NET, installs the front-end packages on the first run, builds the app and starts the host (`--port` / `-Port` changes the port). Voice answers need Chrome or Edge; other browsers use typed answers. Details and troubleshooting: [docs/HOW-TO-RUN.md](docs/HOW-TO-RUN.md#web-app) and [docs/web.md](docs/web.md).
+**Setup:** workspace checks, CV and interview settings.
 
-## What's inside
+![Setup screen with every workspace check ready](docs/images/setup.png)
 
-```text
-AGENTS.md, CLAUDE.md     instructions for the agent (judgment layer)
-workflows/               step-by-step workflows: setup, pitch, interview, feedback
-.claude/                 slash commands and the interview-evaluator subagent
-rubric/, schemas/        scoring rubric and JSON Schemas (embedded in the CLI)
-src/Interviewer.Core     deterministic logic, no console I/O
-src/Interviewer.Cli      the `interviewer` command
-src/Interviewer.Web      the local web host (loopback only, same Core)
-web/                     the React front end and its browser tests (Playwright)
-tests/                   xUnit tests and the host used by the browser tests
-me/                      your private workspace (gitignored, created by `init`)
-```
+**Pitch:** answer by voice or typed; you can edit the transcription before submitting.
 
-The CLI, in short (full reference: [docs/cli.md](docs/cli.md)):
+![Pitch screen with the question and the recording controls](docs/images/pitch.png)
 
-| Command | What it guarantees |
-|---|---|
-| `init`, `doctor` | A valid private workspace; every check prints `ok` or `fix` with a hint. |
-| `cv import` | Faithful text extraction; scanned or empty CVs are refused instead of silently accepted; prompt-injection patterns are flagged. |
-| `session ...`, `plan ...` | Phase guards, atomic writes, validated ids and topic plan. |
-| `turn ask`, `turn answer` | Questions are recorded before they are shown; answers are stored verbatim. |
-| `budget` | Pace and verdict from the real clock; the minimum question count is never skipped. |
-| `eval submit` | Every quote is verified, every issue is listed, and the score is computed by code. |
-| `report`, `history` | Markdown report and history with deltas and the weakest criterion. |
+**Feedback, scores:** overall, interview and pitch, compared with the last attempt.
 
-How the pieces fit together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+![Feedback screen with the three scores](docs/images/feedback-scores.png)
 
-## Privacy
+**Feedback, fixes:** each fix shows the quote it is based on.
 
-Everything about you lives in `me/`, which is gitignored and never committed: your CV, the job descriptions, your answers, evaluations and reports. The CLI never makes a network request and never writes outside the workspace. The text you type goes to your Claude Code model provider like any other Claude Code conversation, so follow your own rules about what you paste.
+![Feedback screen with the fixes and the highlighted quotes](docs/images/feedback-fixes.png)
 
-The web app listens on the loopback address only, so nothing else on your network can reach it. Answering the pitch by voice is optional: with your consent (asked before the first recording), your browser sends the audio to its own speech service to be transcribed (Google in Chrome, Microsoft in Edge). ai-interviewer never receives or stores the audio; it keeps only the text you confirm and the browser's raw transcription. "Type instead" is always available, and nothing is sent to a speech service without your consent. See [SECURITY.md](SECURITY.md).
+**History:** the overall score of every attempt.
 
-## Responsible use
+![History screen with the score chart](docs/images/history.png)
 
-This is a practice tool. The score is a calibrated opinion based on what you typed, not a hiring verdict, and it does not predict how a real interviewer will rate you.
+**Dark mode:** follows the system, or use the button in the header.
 
-## Limitations
+![The interview room in dark mode](docs/images/interview-dark.png)
 
-- Only Claude Code is supported and tested. `AGENTS.md` follows the open convention, but other agents are out of scope for v1.
-- Voice answers exist only for the pitch, in the web app, in Chrome or Edge. The interview is typed.
-- No OCR: a scanned PDF is refused; export a PDF with a text layer, a DOCX, or paste the text.
-- Behavior rules in the workflows are enforced by prompts plus the CLI guards. A model can still misbehave, which is why scoring is checked by code.
-- No lock between two Claude Code windows on the same session: use one at a time.
-- The 30-minute target is a pace guide. The 20-question minimum wins, so an attempt can run past it (the report shows by how much).
+## Privacy and limits
 
-## Roadmap
+- Your CV, answers and reports are stored in `me/`, which is gitignored. The app listens on `127.0.0.1` only.
+- What the agents read (CV, job description, answers) goes to the model provider of your Claude Code login.
+- Voice is optional and asks for consent first: the browser sends the audio to its own speech service (Google in Chrome, Microsoft in Edge). The app never receives the audio. Details in [SECURITY.md](SECURITY.md).
+- Voice works only for the pitch. A scanned PDF without a text layer is refused.
+- The score is a practice opinion, not a hiring verdict.
 
-Version 0.2 added the web app and the voice pitch. Next candidates: voice answers in the interview, local speech-to-text instead of the browser's service, and an API adapter for other model providers.
+## Documentation
 
-## Contributing
-
-Contributions are welcome; read [CONTRIBUTING.md](CONTRIBUTING.md) first. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+- [How to run](docs/HOW-TO-RUN.md): step by step, both flows, troubleshooting
+- [Architecture](docs/ARCHITECTURE.md): how the agents and the code fit together
+- [Web app](docs/web.md) and [HTTP API](docs/web-api.md)
+- [CLI reference](docs/cli.md)
+- [Contributing](CONTRIBUTING.md) and [changelog](CHANGELOG.md)
 
 ## License
 

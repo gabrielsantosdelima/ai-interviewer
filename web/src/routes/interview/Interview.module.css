@@ -1,69 +1,117 @@
-/* Interview room and feedback: only what the pitch room's classes (Pitch.module.css) do not cover. Tokens of base.css only. */
-
-/* Pace: three facts in one row, wrapping on a phone. Never a score, a topic or a kind. */
+/* Pace, at the foot of the interviewer's side. Never a score, a topic or a kind. */
 .pace {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-3) var(--s-6);
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: var(--s-3) var(--s-5);
   margin: 0;
 }
 
-.pace > div {
-  display: grid;
-  gap: var(--s-1);
-  min-width: 0;
-}
-
 .pace dt {
-  color: var(--p-muted);
-  font-size: var(--t-label);
+  font-size: var(--t-small);
 }
 
 .pace dd {
   margin: 0;
-  font-family: var(--font-mono);
+  color: var(--on-pen);
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 
+.track {
+  height: 4px;
+  background: var(--on-pen-line);
+}
+
+.track > span {
+  display: block;
+  height: 100%;
+  background: var(--on-pen);
+  transform-origin: left;
+  transition: transform 600ms var(--ease-out);
+}
+
+h2.questionHead {
+  justify-self: start;
+  color: var(--on-pen-soft);
+  font-size: 20px;
+  letter-spacing: 0;
+}
+
+/* Focus lands here when a new question arrives: a short mark under the words is enough. */
 .questionHead:focus {
-  outline: 2px solid var(--p-action);
-  outline-offset: 4px;
+  outline: none;
+  box-shadow: 0 4px 0 var(--marker);
 }
 
-.hits {
+.pace .track {
+  margin-top: var(--s-2);
+}
+
+/* Feedback. */
+.index {
   display: grid;
-  gap: var(--s-2);
   margin: 0;
-  padding-left: var(--s-5);
+  padding: 0;
+  list-style: none;
 }
 
-/* Feedback: three scores side by side, stacked on a phone. */
-.scores {
+.index a {
+  display: block;
+  padding: 7px 0;
+  color: var(--on-pen-soft);
+  text-decoration: none;
+}
+
+.index a:hover {
+  color: var(--on-pen);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.index a[aria-current='true'] {
+  color: var(--on-pen);
+  font-weight: 700;
+}
+
+.scores,
+.totals {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: var(--s-5);
   margin: 0;
 }
 
-.scores > div {
-  display: grid;
-  gap: var(--s-1);
-  align-content: start;
-  min-width: 0;
-}
-
 .scores dt {
-  color: var(--p-muted);
-  font-size: var(--t-label);
+  margin-bottom: var(--s-2);
+  font-weight: 600;
 }
 
-.scores dd {
+.scores dd,
+.totals dd {
   margin: 0;
 }
 
+.scores dd > * + * {
+  margin-top: var(--s-2);
+}
+
+.totals {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--line);
+}
+
+.totals dt {
+  color: var(--ink-soft);
+}
+
+.totals dd {
+  font-weight: 600;
+}
+
+/* The interview replayed: the interviewer's words condensed, yours in the normal width, as in the room. */
 .turns {
   display: grid;
-  gap: var(--s-6);
+  gap: var(--s-7);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -71,24 +119,51 @@
 
 .turns > li {
   display: grid;
-  gap: var(--s-2);
+  gap: var(--s-3);
   min-width: 0;
+}
+
+.turns p,
+.turns blockquote {
+  max-width: 68ch;
+}
+
+.asked {
+  color: var(--pen-ink);
+  font-size: 24px;
+  font-stretch: 75%;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.answer {
+  margin: 0;
+  padding: var(--s-4) var(--s-5);
+  background: var(--sheet);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .raw {
   max-height: 480px;
   margin: 0;
-  padding: var(--s-4);
+  padding: var(--s-5);
   overflow: auto;
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
-  background: var(--p-bg);
-  font-family: var(--font-mono);
+  background: var(--sheet);
   font-size: var(--t-small);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.path {
-  overflow-wrap: anywhere;
+@media (max-width: 479px) {
+  .pace {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 899px) {
+  .index {
+    display: none;
+  }
 }

@@ -1,0 +1,123 @@
+.table {
+  position: relative;
+  display: grid;
+  grid-template-columns: calc(var(--edge) * 100%) minmax(0, 1fr);
+  min-height: 100svh;
+}
+
+.theirs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--s-6);
+  align-self: start;
+  height: 100svh;
+  min-width: 0;
+  padding: calc(var(--nav) + var(--s-6)) var(--gut) var(--s-6);
+  overflow-y: auto;
+  color: var(--on-pen);
+}
+
+.theirs :global(:focus-visible) {
+  outline-color: var(--marker);
+}
+
+.theirs :global(.link) {
+  color: var(--on-pen);
+}
+
+.said {
+  display: grid;
+  gap: var(--s-5);
+  align-content: start;
+  min-width: 0;
+}
+
+.said > :where(h1) {
+  font-size: clamp(34px, 3.4vw, 52px);
+  font-stretch: 75%;
+  line-height: 1;
+}
+
+.said > :where(h2) {
+  font-stretch: 75%;
+  font-size: clamp(30px, 3vw, 44px);
+  line-height: 1.02;
+}
+
+.foot {
+  display: grid;
+  gap: var(--s-4);
+  color: var(--on-pen-soft);
+}
+
+.yours {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  gap: var(--s-5);
+  align-content: start;
+  min-width: 0;
+  padding: calc(var(--nav) + var(--s-6)) var(--gut) var(--s-8);
+}
+
+.yours > * {
+  width: 100%;
+  max-width: 860px;
+  min-width: 0;
+}
+
+.roomHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s-3);
+  padding-bottom: var(--s-3);
+  border-bottom: 1px solid var(--on-pen-line);
+}
+
+.roomHead h1 {
+  font-size: 18px;
+  letter-spacing: 0;
+}
+
+.roomHead p {
+  color: var(--on-pen-soft);
+  overflow-wrap: anywhere;
+}
+
+.block {
+  display: grid;
+  gap: var(--s-5);
+  min-width: 0;
+  scroll-margin-top: var(--s-6);
+}
+
+.yours > * + .block {
+  margin-top: var(--s-7);
+}
+
+.blockLead {
+  max-width: 62ch;
+  margin-top: calc(-1 * var(--s-3));
+}
+
+@media (max-width: 899px) {
+  .table {
+    display: block;
+    min-height: 0;
+  }
+
+  .theirs {
+    position: static;
+    height: auto;
+    padding: var(--s-5) var(--gut) var(--s-6);
+    background: var(--pen);
+  }
+
+  .yours {
+    padding: var(--s-6) var(--gut) var(--s-8);
+  }
+}

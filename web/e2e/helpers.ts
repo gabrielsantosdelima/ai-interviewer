@@ -14,8 +14,21 @@ export const jobDescription = [
 export const typedPitch =
   'I am a backend engineer with eight years of experience in payment systems, and I led a team of five on a migration to event driven services.';
 
+/**
+ * The scripted interviewer of the test host is always available, but the real doctor looks for Claude Code and a workspace
+ * inside the repository. Its judgment checks are answered as ready; every other check stays the host's own.
+ */
+export async function interviewerReady(page: Page) {
+  await page.route('**/api/doctor', async (route) => {
+    const response = await route.fetch();
+    const items = (await response.json()) as { id: string; ok: boolean }[];
+    await route.fulfill({ response, json: items.map((i) => (i.id.startsWith('judgment-') ? { ...i, ok: true, fix: null } : i)) });
+  });
+}
+
 /** Imports the fixture CV on the Setup screen and waits for the result. */
 export async function importCv(page: Page) {
+  await interviewerReady(page);
   await page.goto('/setup');
   await page.getByLabel('CV file').setInputFiles(cvFile);
   await expect(page.getByText(/Imported/)).toContainText('sam-carter-cv.txt');

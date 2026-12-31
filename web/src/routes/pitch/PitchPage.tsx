@@ -4,13 +4,12 @@ import { ApiError } from '../../api/ApiError';
 import { useApi } from '../../api/ApiContext';
 import type { AppConfig, EvaluationView, SessionState, Turn } from '../../api/types';
 import { ErrorNotice } from '../../components/ErrorNotice';
-import { Section } from '../../components/Section';
+import { RoomHead, Table } from '../../components/Table';
 import { speechLang } from '../../voice/speechRecognizer';
 import { useVoiceEnv } from '../../voice/VoiceContext';
 import { AnswerPanel } from './AnswerPanel';
 import { EvaluationPanel } from './EvaluationPanel';
 import { PitchResult } from './PitchResult';
-import styles from './Pitch.module.css';
 
 /** What the room shows, rebuilt from the Core's state only (session phase, the p1 turn, the stored evaluation). */
 type Stage =
@@ -91,104 +90,72 @@ export function PitchPage() {
 
   const label = loaded?.state.session.label ?? id;
 
-  const stepHeading: Record<Stage['kind'], string> = {
-    loading: 'state-h',
-    failed: 'state-h',
-    gone: 'state-h',
-    answer: 'question-h',
-    evaluate: 'eval-h',
-    result: 'result-h',
-  };
+  const head = <RoomHead id="pitch-h" title="Pitch" attempt={label} />;
 
-  const headAction: Partial<Record<typeof stage.kind, string>> = {
-    answer: 'Go to the question',
-    evaluate: 'Go to the evaluation',
-    result: 'Go to the score',
-  };
+  if (stage.kind === 'answer' && loaded) {
+    return (
+      <AnswerPanel
+        head={head}
+        sessionId={id}
+        turn={stage.turn}
+        config={loaded.config}
+        language={language}
+        onConfig={(config) => setLoaded({ ...loaded, config })}
+        onAnswered={(turn) => setStage({ kind: 'evaluate', turn, autoStart: true })}
+        onStale={load}
+      />
+    );
+  }
+
+  if (stage.kind === 'evaluate') {
+    return (
+      <EvaluationPanel
+        head={head}
+        sessionId={id}
+        turn={stage.turn}
+        autoStart={stage.autoStart}
+        onResult={(evaluation) => setStage({ kind: 'result', evaluation })}
+        onLost={load}
+      />
+    );
+  }
+
+  if (stage.kind === 'result') {
+    return <PitchResult head={head} sessionId={id} view={stage.evaluation} />;
+  }
+
+  if (stage.kind === 'failed') {
+    return (
+      <Table turn="yours" theirs={<>{head}<h2>Attempt not loaded</h2></>}>
+        <ErrorNotice error={stage.error} />
+        <div className="btn-row">
+          <button type="button" className="btn btn--primary" onClick={load}>
+            Try again
+          </button>
+        </div>
+      </Table>
+    );
+  }
+
+  if (stage.kind === 'gone') {
+    return (
+      <Table turn="yours" theirs={<>{head}<h2>No pitch score</h2></>}>
+        <p>
+          {stage.phase === 'abandoned'
+            ? 'This attempt was abandoned, so its pitch is not scored.'
+            : 'This attempt has no stored pitch evaluation.'}
+        </p>
+        <Link to="/" className="link link--block">
+          Go to the attempt
+        </Link>
+      </Table>
+    );
+  }
 
   return (
-    <>
-      <Section labelledBy="pitch-h" head>
-        <h1 id="pitch-h">Pitch</h1>
-        <p className="lead">
-          The first part of attempt <span className={styles.attempt}>{label}</span>: answer one question in up to five
-          minutes, by voice or typed. The score comes after you submit.
-        </p>
-        {headAction[stage.kind] ? (
-          <div className="btn-row">
-            <a className="btn btn--secondary" href={`#${stepHeading[stage.kind]}`}>
-              {headAction[stage.kind]}
-            </a>
-          </div>
-        ) : null}
-      </Section>
-
-      <Section labelledBy={stepHeading[stage.kind]}>
-        {stage.kind === 'loading' ? (
-          <>
-            <h2 id="state-h" className="visually-hidden">
-              Pitch state
-            </h2>
-            <p role="status">Loading the attempt…</p>
-          </>
-        ) : null}
-
-        {stage.kind === 'failed' ? (
-          <>
-            <h2 id="state-h">Attempt not loaded</h2>
-            <ErrorNotice error={stage.error} />
-            <div className="btn-row">
-              <button type="button" className="btn btn--primary" onClick={load}>
-                Try again
-              </button>
-            </div>
-          </>
-        ) : null}
-
-        {stage.kind === 'gone' ? (
-          <>
-            <h2 id="state-h">No pitch score</h2>
-            <p>
-              {stage.phase === 'abandoned'
-                ? 'This attempt was abandoned, so its pitch is not scored.'
-                : 'This attempt has no stored pitch evaluation.'}
-            </p>
-            <Link to="/" className="link link--block">
-              Go to the attempt
-            </Link>
-          </>
-        ) : null}
-
-        {stage.kind === 'answer' && loaded ? (
-          <AnswerPanel
-            sessionId={id}
-            turn={stage.turn}
-            config={loaded.config}
-            language={language}
-            onConfig={(config) => setLoaded({ ...loaded, config })}
-            onAnswered={(turn) => setStage({ kind: 'evaluate', turn, autoStart: true })}
-            onStale={load}
-          />
-        ) : null}
-
-        {stage.kind === 'evaluate' ? (
-          <EvaluationPanel
-            sessionId={id}
-            turn={stage.turn}
-            autoStart={stage.autoStart}
-            onResult={(evaluation) => setStage({ kind: 'result', evaluation })}
-            onLost={load}
-          />
-        ) : null}
-
-        {stage.kind === 'result' ? <PitchResult sessionId={id} view={stage.evaluation} /> : null}
-        <div className="btn-row">
-          <Link to="/" className="btn btn--secondary">
-            Back to the start
-          </Link>
-        </div>
-      </Section>
-    </>
+    <Table turn="theirs" theirs={head}>
+      <p role="status">Loading the attempt…</p>
+    </Table>
   );
 }
 

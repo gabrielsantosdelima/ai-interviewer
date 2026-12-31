@@ -107,7 +107,7 @@ Open <http://127.0.0.1:5080>. The script installs the front-end packages on the 
 
 **A first attempt:**
 
-1. **Setup:** import your CV (PDF, DOCX, TXT or MD, or paste the text), check the workspace and the judgment checks, and choose language, budget and voice options.
+1. **Setup:** the app opens here while something is missing. Create the workspace if asked, import your CV (PDF, DOCX, TXT or MD, or paste the text), check the workspace and the judgment checks, and choose language, budget and voice options.
 2. **Attempt:** start an attempt. The pitch room shows the question; answer by voice or type it.
 3. **Interview:** paste the job description (text, not a link), optionally add extras, and answer the questions. Skip and End interview are always there. The room never shows scores or topics.
 4. **Feedback:** the evaluation runs, then the scores, fixes, quotes and the full transcript appear. **History** lists every attempt.

@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/ApiError';
 import { useApi } from '../../api/ApiContext';
 import type { DoctorItem, EvaluationView, ProblemIssue, Turn, TurnPhase } from '../../api/types';
 import { ErrorNotice } from '../../components/ErrorNotice';
+import { Table } from '../../components/Table';
+import { TakingNotes } from '../../components/Voice';
 import styles from './Pitch.module.css';
 
 type Phase =
@@ -18,6 +20,7 @@ type Phase =
  * answer; the interview (feedback screen) has none to show.
  */
 export function EvaluationPanel({
+  head,
   sessionId,
   phase: subject = 'pitch',
   turn,
@@ -25,6 +28,7 @@ export function EvaluationPanel({
   onResult,
   onLost,
 }: {
+  head: ReactNode;
   sessionId: string;
   phase?: TurnPhase;
   turn?: Turn;
@@ -102,9 +106,25 @@ export function EvaluationPanel({
   useEffect(() => () => unwatch.current?.(), []);
 
   return (
-    <div className={styles.panel}>
-      <h2 id="eval-h">{subject === 'pitch' ? 'Pitch' : 'Interview'} evaluation</h2>
-      <div className={`card ${styles.room}`} data-ui="room">
+    <Table
+      turn={phase.kind === 'running' ? 'theirs' : 'yours'}
+      theirs={
+        <>
+          {head}
+          <h2>{subject === 'pitch' ? 'Pitch' : 'Interview'} evaluation</h2>
+          {phase.kind === 'running' ? (
+            <>
+              <TakingNotes label={`Scoring the ${subject} against the rubric. This can take a few minutes.`} />
+              <ol className={styles.steps} aria-live="polite" aria-label="Evaluation progress">
+                {phase.steps.map((step, i) => (
+                  <li key={i}>{step}</li>
+                ))}
+              </ol>
+            </>
+          ) : null}
+        </>
+      }
+    >
         {turn ? (
           <div className={styles.answered}>
             <p className="field__label">Your recorded answer</p>
@@ -125,16 +145,7 @@ export function EvaluationPanel({
           </div>
         ) : null}
 
-        {phase.kind === 'running' ? (
-          <div className={styles.block}>
-            <p className="status status--ok">Evaluating</p>
-            <ol className={styles.steps} aria-live="polite" aria-label="Evaluation progress">
-              {phase.steps.map((step, i) => (
-                <li key={i}>{step}</li>
-              ))}
-            </ol>
-          </div>
-        ) : null}
+        {phase.kind === 'running' && !turn ? <p>Your answers are recorded. The scores open here when they are ready.</p> : null}
 
         {phase.kind === 'unavailable' ? (
           <div className={styles.block}>
@@ -161,7 +172,7 @@ export function EvaluationPanel({
               <button type="button" className="btn btn--primary" onClick={() => void start()}>
                 Retry evaluation
               </button>
-              <Link to="/setup" className="btn btn--secondary">
+              <Link to="/setup" className="btn">
                 Open the setup checks
               </Link>
             </div>
@@ -204,7 +215,6 @@ export function EvaluationPanel({
             </div>
           </div>
         ) : null}
-      </div>
-    </div>
+    </Table>
   );
 }

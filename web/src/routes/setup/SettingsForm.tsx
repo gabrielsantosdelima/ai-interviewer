@@ -156,9 +156,10 @@ export function SettingsForm({ config, onSaved }: { config: AppConfig; onSaved: 
     ) : null;
 
   return (
-    <form ref={form} className={`card ${styles.form}`} data-ui="settings" onSubmit={onSubmit} noValidate aria-labelledby="settings-form-h">
-      <p className="card-title" id="settings-form-h">Language and budget</p>
+    <form ref={form} className={styles.form} onSubmit={onSubmit} noValidate aria-labelledby="settings-form-h">
+      <h3 id="settings-form-h">Language and budget</h3>
 
+      <div className={styles.pair}>
       <div className="field">
         <label className="field__label" htmlFor="language">
           Interview language
@@ -189,6 +190,7 @@ export function SettingsForm({ config, onSaved }: { config: AppConfig; onSaved: 
           {...errorProps('totalMinutes')}
         />
         {errorText('totalMinutes')}
+      </div>
       </div>
 
       <fieldset className={styles.group}>
