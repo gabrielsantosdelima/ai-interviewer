@@ -23,8 +23,9 @@ describe('App shell', () => {
     renderApp(client, '/');
     await userEvent.type(await screen.findByLabelText('Label'), 'Payments JD');
     await userEvent.click(screen.getByRole('button', { name: 'Start an attempt' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Pitch' })).toBeInTheDocument();
+    // The heading is mounted again when the question replaces the loading state: wait for the question first.
     expect(await screen.findByTestId('question')).toHaveTextContent('Tell me about yourself');
+    expect(screen.getByRole('heading', { level: 1, name: 'Pitch' })).toBeInTheDocument();
     expect(client.state.current?.session.label).toBe('Payments JD');
   });
 
