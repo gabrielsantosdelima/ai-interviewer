@@ -18,6 +18,7 @@ export function clock(seconds: number): string {
  * target, and the pace word. Deliberately nothing else: no score, no plan, no topic, no kind, no difficulty.
  */
 export function PaceIndicator({ budget }: { budget: BudgetView }) {
+  const share = (value: number, of: number) => `scaleX(${of > 0 ? Math.min(1, value / of) : 0})`;
   return (
     <dl className={styles.pace} aria-label="Interview pace" data-testid="pace">
       <div>
@@ -25,11 +26,17 @@ export function PaceIndicator({ budget }: { budget: BudgetView }) {
         <dd>
           {budget.questionsAsked} of {budget.minQuestions}–{budget.maxQuestions}
         </dd>
+        <dd className={styles.track} aria-hidden="true">
+          <span style={{ transform: share(budget.questionsAsked, budget.maxQuestions) }} />
+        </dd>
       </div>
       <div>
         <dt>Time</dt>
         <dd>
           {clock(budget.elapsedSeconds)} of {clock(budget.totalSeconds)}
+        </dd>
+        <dd className={styles.track} aria-hidden="true">
+          <span style={{ transform: share(budget.elapsedSeconds, budget.totalSeconds) }} />
         </dd>
       </div>
       <div>

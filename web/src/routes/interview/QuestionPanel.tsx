@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApi } from '../../api/ApiContext';
 import type { AnswerResult, BudgetView, Turn } from '../../api/types';
 import { ErrorNotice } from '../../components/ErrorNotice';
+import { Table } from '../../components/Table';
+import { Spoken } from '../../components/Voice';
 import { clearDraft, loadDraft, saveDraft } from '../../voice/draft';
-import pitch from '../pitch/Pitch.module.css';
 import { isStale } from '../pitch/PitchPage';
 import styles from './Interview.module.css';
 import { PaceIndicator } from './PaceIndicator';
@@ -13,6 +14,7 @@ import { PaceIndicator } from './PaceIndicator';
  * kind and difficulty are never read here. The typed text is kept per turn in sessionStorage until the Core records it.
  */
 export function QuestionPanel({
+  head,
   sessionId,
   turn,
   number,
@@ -24,6 +26,7 @@ export function QuestionPanel({
   onEnd,
   onStale,
 }: {
+  head: ReactNode;
   sessionId: string;
   turn: Turn;
   number: number;
@@ -72,28 +75,32 @@ export function QuestionPanel({
   }
 
   return (
-    <div className={pitch.panel}>
-      <h2 id="step-h" ref={heading} tabIndex={-1} className={styles.questionHead}>
-        Question {number}
-      </h2>
+    <Table
+      turn="yours"
+      theirs={
+        <>
+          {head}
+          <h2 ref={heading} tabIndex={-1} className={styles.questionHead}>
+            Question {number}
+          </h2>
+          <Spoken text={turn.question} testId="question" />
+        </>
+      }
+      foot={budget ? <PaceIndicator budget={budget} /> : null}
+    >
       {opening !== null && number === 1 ? (
         <p className="notice">
           The interview has about {opening} questions. Answer each one in your own words; the scores come after the last one.
         </p>
       ) : null}
       {notes}
-      <div className={`card ${pitch.room}`} data-ui="room">
-        {budget ? <PaceIndicator budget={budget} /> : null}
-        <p className={pitch.question} data-testid="question">
-          {turn.question}
-        </p>
         <div className="field">
           <label className="field__label" htmlFor="answer-text">
             Your answer
           </label>
           <textarea
             id="answer-text"
-            className="textarea"
+            className="textarea textarea--answer"
             value={text}
             onChange={(e) => change(e.target.value)}
             aria-describedby="answer-hint"
@@ -106,10 +113,10 @@ export function QuestionPanel({
           <button type="button" className="btn btn--primary" onClick={() => void close(() => api.answerTurn(sessionId, turn.id, { text }))} disabled={busy}>
             Submit answer
           </button>
-          <button type="button" className="btn btn--secondary" onClick={() => void close(() => api.skipTurn(sessionId, turn.id))} disabled={busy}>
+          <button type="button" className="btn" onClick={() => void close(() => api.skipTurn(sessionId, turn.id))} disabled={busy}>
             Skip question
           </button>
-          <button type="button" className="btn btn--secondary" onClick={() => setConfirming(true)} disabled={busy || confirming}>
+          <button type="button" className="btn" onClick={() => setConfirming(true)} disabled={busy || confirming}>
             End interview
           </button>
         </div>
@@ -123,14 +130,13 @@ export function QuestionPanel({
               <button type="button" className="btn btn--primary" onClick={onEnd}>
                 Confirm end interview
               </button>
-              <button type="button" className="btn btn--secondary" onClick={() => setConfirming(false)}>
+              <button type="button" className="btn" onClick={() => setConfirming(false)}>
                 Keep answering
               </button>
             </div>
           </div>
         ) : null}
         {error ? <ErrorNotice error={error} title="The answer was not recorded" /> : null}
-      </div>
-    </div>
+    </Table>
   );
 }

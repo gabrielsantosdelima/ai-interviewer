@@ -4,7 +4,7 @@ import { useApi } from '../../api/ApiContext';
 import type { HistoryResponse, HistoryRow } from '../../api/types';
 import { useResource } from '../../api/useResource';
 import { ErrorNotice } from '../../components/ErrorNotice';
-import { Section } from '../../components/Section';
+import { Block, Table } from '../../components/Table';
 import { formatDate } from '../../format';
 import { TrendChart } from './TrendChart';
 import styles from './History.module.css';
@@ -15,62 +15,43 @@ export function HistoryPage() {
   const { state } = useResource(fetchHistory);
 
   return (
-    <>
-      <Section
-        labelledBy="history-h"
-        head
-        visual={
-          state.status === 'ready' && state.value.entries.length > 0 ? (
-            <div className={styles.trendBlock}>
-              <p className="card-title" id="trend-h">
-                Overall score history
-              </p>
-              <div className="card" data-ui="trend">
-                <TrendChart points={state.value.trends.overall} entries={state.value.entries} />
-              </div>
-            </div>
-          ) : null
-        }
-      >
-        <h1 id="history-h">Interview practice history</h1>
-        <p className="lead">Scores of every interview attempt, oldest first, as the scoring engine recorded them.</p>
-        <div className="btn-row">
-          <Link to="/" className="btn btn--primary">
-            Start an attempt
-          </Link>
-        </div>
-        {state.status === 'loading' ? <p>Loading the history…</p> : null}
-        {state.status === 'error' ? <ErrorNotice error={state.error} /> : null}
-      </Section>
+    <Table
+      turn="report"
+      theirs={
+        <>
+          <h1 id="history-h">Interview practice history</h1>
+          <p className="lead">Every attempt, oldest first, with the scores as they were recorded.</p>
+        </>
+      }
+    >
+      {state.status === 'loading' ? <p role="status">Loading the history…</p> : null}
+      {state.status === 'error' ? <ErrorNotice error={state.error} title="The history could not be read" /> : null}
       {state.status === 'ready' ? <HistoryContent history={state.value} /> : null}
-    </>
+    </Table>
   );
 }
 
 function HistoryContent({ history }: { history: HistoryResponse }) {
   if (history.entries.length === 0) {
     return (
-      <Section labelledBy="empty-h">
-        <h2 id="empty-h">No interview attempts yet</h2>
-        <div className={`card ${styles.empty}`}>
-          <p>Each attempt is a pitch, a timed technical interview and feedback. Its scores appear here.</p>
-          <div className="btn-row">
-            <Link to="/" className="btn btn--primary">
-              Start an attempt
-            </Link>
-          </div>
+      <Block id="empty-h" title="No interview attempts yet" lead="Finish one and its three scores start the line here.">
+        <div className="btn-row">
+          <Link to="/" className="btn btn--primary">
+            Start an attempt
+          </Link>
         </div>
-      </Section>
+      </Block>
     );
   }
 
   return (
-    <Section labelledBy="attempts-h">
-      <h2 id="attempts-h">Interview attempts</h2>
+    <>
+      <Block id="trend-h" title="Overall score by attempt">
+        <TrendChart points={history.trends.overall} entries={history.entries} />
+      </Block>
 
-      <div className={styles.block}>
-        <h3 id="table-h">Scores of each attempt</h3>
-        <div className="card" data-ui="attempts">
+      <Block id="table-h" title="Scores of each attempt">
+        <div className={styles.tableBox}>
           <table className={styles.table} aria-labelledby="table-h">
             <thead>
               <tr>
@@ -95,17 +76,13 @@ function HistoryContent({ history }: { history: HistoryResponse }) {
             Some attempts could not be read and are left out: {history.unreadable.join(', ')}.
           </p>
         ) : null}
-      </div>
-
-      <div className={styles.next}>
-        <p>Each new attempt adds a row and a point to the line.</p>
         <div className="btn-row">
           <Link to="/" className="btn btn--primary">
             Start an attempt
           </Link>
         </div>
-      </div>
-    </Section>
+      </Block>
+    </>
   );
 }
 
@@ -113,7 +90,7 @@ function AttemptRow({ entry }: { entry: HistoryRow }) {
   const name = entry.label ?? entry.id;
   return (
     <tr>
-      <td data-label="Date">{formatDate(entry.createdAt)}</td>
+      <td data-label="Date" className={styles.date}>{formatDate(entry.createdAt)}</td>
       <th scope="row" data-label="Attempt">
         <Link to={`/sessions/${encodeURIComponent(entry.id)}/feedback`} className="link link--block">
           {name}

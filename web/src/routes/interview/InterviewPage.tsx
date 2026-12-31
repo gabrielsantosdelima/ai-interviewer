@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/ApiError';
 import { useApi } from '../../api/ApiContext';
 import type { AnswerResult, BudgetView, DocResult, DoctorItem, JobEvent, Turn } from '../../api/types';
 import { ErrorNotice } from '../../components/ErrorNotice';
 import { JudgmentUnavailable } from '../../components/JudgmentUnavailable';
-import { Section } from '../../components/Section';
+import { RoomHead, Table } from '../../components/Table';
+import { TakingNotes } from '../../components/Voice';
 import pitch from '../pitch/Pitch.module.css';
 import { DocNotes, ExtrasStep, JdStep } from './DocsStep';
 import { PaceIndicator } from './PaceIndicator';
@@ -205,217 +206,193 @@ export function InterviewPage() {
     [finish, run],
   );
 
-  const reload = load;
-
-  const headAction: Partial<Record<typeof stage.kind, string>> = {
-    jd: 'Go to the job description',
-    extras: 'Go to the extras',
-    question: 'Go to the question',
-    between: 'Go to the next question',
-  };
-
-  return (
+  const head = <RoomHead id="interview-h" title="Technical interview" attempt={label ?? id} />;
+  const pace = budget && budget.questionsAsked > 0 ? <PaceIndicator budget={budget} /> : null;
+  const said = (title: string, more?: ReactNode) => (
     <>
-      <Section labelledBy="interview-h" head>
-        <h1 id="interview-h">Technical interview</h1>
-        <p className="lead">
-          The second part of attempt <span className={pitch.attempt}>{label ?? id}</span>: questions from your CV and the job
-          description, typed answers, about 30 minutes. Scores come only in the feedback.
-        </p>
-        {headAction[stage.kind] ? (
-          <div className="btn-row">
-            <a className="btn btn--secondary" href="#step-h">
-              {headAction[stage.kind]}
-            </a>
-          </div>
-        ) : null}
-      </Section>
-
-      <Section labelledBy="step-h">
-        {stage.kind === 'loading' ? (
-          <>
-            <h2 id="step-h" className="visually-hidden">
-              Interview state
-            </h2>
-            <p role="status">Loading the attempt…</p>
-          </>
-        ) : null}
-
-        {stage.kind === 'failed' ? (
-          <>
-            <h2 id="step-h">Attempt not loaded</h2>
-            <ErrorNotice error={stage.error} />
-            <div className="btn-row">
-              <button type="button" className="btn btn--primary" onClick={reload}>
-                Try again
-              </button>
-            </div>
-          </>
-        ) : null}
-
-        {stage.kind === 'not-ready' ? (
-          <>
-            <h2 id="step-h">Interview not open</h2>
-            <p>
-              {stage.phase === 'pitch'
-                ? 'The interview opens once the pitch is answered and scored.'
-                : 'This attempt was abandoned, so its interview cannot run.'}
-            </p>
-            <Link to={stage.phase === 'pitch' ? `/sessions/${encodeURIComponent(id)}/pitch` : '/'} className="link link--block">
-              {stage.phase === 'pitch' ? 'Go to the pitch' : 'Go to the attempt'}
-            </Link>
-          </>
-        ) : null}
-
-        {stage.kind === 'jd' ? (
-          <JdStep
-            sessionId={id}
-            onSaved={(result) => {
-              setJd(result);
-              safeSet({ kind: 'extras' });
-            }}
-          />
-        ) : null}
-
-        {stage.kind === 'extras' ? (
-          <ExtrasStep
-              sessionId={id}
-              onDone={(result) => {
-                setExtras(result);
-                void run('plan');
-              }}
-              onStale={reload}
-              notes={<DocNotes jd={jd} extras={null} />}
-            />
-        ) : null}
-
-        {stage.kind === 'working' ? (
-          <div className={pitch.panel}>
-            <h2 id="step-h">{stage.job === 'plan' ? 'Interview preparation' : 'Next question'}</h2>
-            {stage.job === 'plan' || budget === null || budget.questionsAsked === 0 ? <DocNotes jd={jd} extras={extras} /> : null}
-            <div className={`card ${pitch.room}`} data-ui="room">
-              {budget && stage.job === 'next' ? <PaceIndicator budget={budget} /> : null}
-              <p className="status status--ok">{workingText[stage.job]}</p>
-              {stage.steps.length > 0 ? (
-                <ol className={pitch.steps} aria-live="polite" aria-label="Interviewer progress">
-                  {stage.steps.map((step, i) => (
-                    <li key={i}>{step}</li>
-                  ))}
-                </ol>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-
-        {stage.kind === 'job-failed' ? (
-          <div className={pitch.panel}>
-            <h2 id="step-h">{stage.job === 'plan' ? 'Interview preparation' : 'Next question'}</h2>
-            <div className={`card ${pitch.room}`} data-ui="room">
-              <ErrorNotice
-                error={stage.error}
-                title={stage.job === 'plan' ? 'The interview plan was not created' : 'The next question was not created'}
-              />
-              <p>Nothing was recorded. A new try starts a fresh request to the interviewer.</p>
-              <div className="btn-row">
-                <button type="button" className="btn btn--primary" onClick={() => void run(stage.job)}>
-                  Try again
-                </button>
-                <button type="button" className="btn btn--secondary" onClick={reload}>
-                  Reload the attempt
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        {stage.kind === 'unavailable' ? (
-          <div className={pitch.panel}>
-            <h2 id="step-h">Interviewer status</h2>
-            <div className={`card ${pitch.room}`} data-ui="room">
-              <JudgmentUnavailable
-                what={stage.job === 'plan' ? 'the interview cannot start yet' : 'the next question cannot be asked yet'}
-                reason={stage.reason}
-                fixes={stage.fixes}
-              />
-              <div className="btn-row">
-                <button type="button" className="btn btn--primary" onClick={() => void run(stage.job)}>
-                  Try again
-                </button>
-                <Link to="/setup" className="btn btn--secondary">
-                  Open the setup checks
-                </Link>
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        {stage.kind === 'question' ? (
-          <QuestionPanel
-            key={stage.turn.id}
-            sessionId={id}
-            turn={stage.turn}
-            number={stage.number}
-            budget={budget}
-            opening={opening}
-            focus={stage.focus}
-            notes={stage.number === 1 ? <DocNotes jd={jd} extras={extras} /> : null}
-            onClosed={closed}
-            onEnd={() => void finish()}
-            onStale={reload}
-          />
-        ) : null}
-
-        {stage.kind === 'between' ? (
-          <div className={pitch.panel}>
-            <h2 id="step-h">Next question</h2>
-            <div className={`card ${pitch.room}`} data-ui="room">
-              {budget ? <PaceIndicator budget={budget} /> : null}
-              <p>Your answers so far are recorded. The interview continues with a new question.</p>
-              <div className="btn-row">
-                <button type="button" className="btn btn--primary" onClick={() => void run('next')}>
-                  Ask the next question
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--secondary"
-                  onClick={() => {
-                    if (window.confirm('End the interview now? The evaluation starts and the interview cannot be continued.')) {
-                      void finish();
-                    }
-                  }}
-                >
-                  End interview
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        {stage.kind === 'ending' ? (
-          <div className={pitch.panel}>
-            <h2 id="step-h">Interview end</h2>
-            <div className={`card ${pitch.room}`} data-ui="room">
-              {stage.error ? (
-                <>
-                  <ErrorNotice error={stage.error} title="The interview did not end" />
-                  <div className="btn-row">
-                    <button type="button" className="btn btn--primary" onClick={() => void finish()}>
-                      Try again
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <p role="status">Ending the interview and opening the feedback…</p>
-              )}
-            </div>
-          </div>
-        ) : null}
-        <div className="btn-row">
-          <Link to="/" className="btn btn--secondary">
-            Back to the start
-          </Link>
-        </div>
-      </Section>
+      {head}
+      <h2>{title}</h2>
+      {more}
     </>
   );
+
+  switch (stage.kind) {
+    case 'loading':
+      return (
+        <Table turn="theirs" theirs={head}>
+          <p role="status">Loading the attempt…</p>
+        </Table>
+      );
+
+    case 'failed':
+      return (
+        <Table turn="yours" theirs={said('Attempt not loaded')}>
+          <ErrorNotice error={stage.error} />
+          <div className="btn-row">
+            <button type="button" className="btn btn--primary" onClick={load}>
+              Try again
+            </button>
+          </div>
+        </Table>
+      );
+
+    case 'not-ready':
+      return (
+        <Table turn="yours" theirs={said('Interview not open')}>
+          <p>
+            {stage.phase === 'pitch'
+              ? 'The interview opens once the pitch is answered and scored.'
+              : 'This attempt was abandoned, so its interview cannot run.'}
+          </p>
+          <Link to={stage.phase === 'pitch' ? `/sessions/${encodeURIComponent(id)}/pitch` : '/'} className="link link--block">
+            {stage.phase === 'pitch' ? 'Go to the pitch' : 'Go to the attempt'}
+          </Link>
+        </Table>
+      );
+
+    case 'jd':
+      return (
+        <JdStep
+          head={head}
+          sessionId={id}
+          onSaved={(result) => {
+            setJd(result);
+            safeSet({ kind: 'extras' });
+          }}
+        />
+      );
+
+    case 'extras':
+      return (
+        <ExtrasStep
+          head={head}
+          sessionId={id}
+          onDone={(result) => {
+            setExtras(result);
+            void run('plan');
+          }}
+          onStale={load}
+          notes={<DocNotes jd={jd} extras={null} />}
+        />
+      );
+
+    case 'working':
+      return (
+        <Table
+          turn="theirs"
+          theirs={said(
+            stage.job === 'plan' ? 'Interview preparation' : 'Next question',
+            <>
+              <TakingNotes label={workingText[stage.job]} />
+              <ol className={pitch.steps} aria-live="polite" aria-label="Interviewer progress">
+                {stage.steps.map((step, i) => (
+                  <li key={i}>{step}</li>
+                ))}
+              </ol>
+            </>,
+          )}
+          foot={stage.job === 'next' ? pace : null}
+        >
+          {stage.job === 'plan' || budget === null || budget.questionsAsked === 0 ? <DocNotes jd={jd} extras={extras} /> : null}
+          <p>{stage.job === 'plan' ? 'The first question comes next.' : 'Your answer is recorded.'}</p>
+        </Table>
+      );
+
+    case 'job-failed':
+      return (
+        <Table turn="yours" theirs={said(stage.job === 'plan' ? 'Interview preparation' : 'Next question')} foot={pace}>
+          <ErrorNotice
+            error={stage.error}
+            title={stage.job === 'plan' ? 'The interview plan was not created' : 'The next question was not created'}
+          />
+          <p>Nothing was recorded. A new try starts a fresh request to the interviewer.</p>
+          <div className="btn-row">
+            <button type="button" className="btn btn--primary" onClick={() => void run(stage.job)}>
+              Try again
+            </button>
+            <button type="button" className="btn" onClick={load}>
+              Reload the attempt
+            </button>
+          </div>
+        </Table>
+      );
+
+    case 'unavailable':
+      return (
+        <Table turn="yours" theirs={said('Interviewer status')} foot={pace}>
+          <JudgmentUnavailable
+            what={stage.job === 'plan' ? 'the interview cannot start yet' : 'the next question cannot be asked yet'}
+            reason={stage.reason}
+            fixes={stage.fixes}
+          />
+          <div className="btn-row">
+            <button type="button" className="btn btn--primary" onClick={() => void run(stage.job)}>
+              Try again
+            </button>
+            <Link to="/setup" className="btn">
+              Open the setup checks
+            </Link>
+          </div>
+        </Table>
+      );
+
+    case 'question':
+      return (
+        <QuestionPanel
+          key={stage.turn.id}
+          head={head}
+          sessionId={id}
+          turn={stage.turn}
+          number={stage.number}
+          budget={budget}
+          opening={opening}
+          focus={stage.focus}
+          notes={stage.number === 1 ? <DocNotes jd={jd} extras={extras} /> : null}
+          onClosed={closed}
+          onEnd={() => void finish()}
+          onStale={load}
+        />
+      );
+
+    case 'between':
+      return (
+        <Table turn="yours" theirs={said('Next question')} foot={pace}>
+          <p>Your answers so far are recorded. The interview continues with a new question.</p>
+          <div className="btn-row">
+            <button type="button" className="btn btn--primary" onClick={() => void run('next')}>
+              Ask the next question
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                if (window.confirm('End the interview now? The evaluation starts and the interview cannot be continued.')) {
+                  void finish();
+                }
+              }}
+            >
+              End interview
+            </button>
+          </div>
+        </Table>
+      );
+
+    case 'ending':
+      return (
+        <Table turn={stage.error ? 'yours' : 'theirs'} theirs={said('Interview end')}>
+          {stage.error ? (
+            <>
+              <ErrorNotice error={stage.error} title="The interview did not end" />
+              <div className="btn-row">
+                <button type="button" className="btn btn--primary" onClick={() => void finish()}>
+                  Try again
+                </button>
+              </div>
+            </>
+          ) : (
+            <p role="status">Ending the interview and opening the feedback…</p>
+          )}
+        </Table>
+      );
+  }
 }

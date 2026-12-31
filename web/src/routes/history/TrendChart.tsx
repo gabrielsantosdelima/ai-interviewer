@@ -6,7 +6,7 @@ const height = 240;
 const top = 32;
 const bottom = 40;
 const plot = height - top - bottom;
-const sidePad = 10;// percent of the width kept clear on each side
+const sidePad = 10; // percent of the width kept clear on each side
 
 /**
  * The overall score of each attempt as a line, scale 0 to 100. The values are the API's, printed as sent; the chart only
@@ -23,6 +23,8 @@ export function TrendChart({ points, entries }: { points: TrendPoint[]; entries:
     const entry = entries.find((e) => e.id === id);
     return entry ? formatDate(entry.createdAt) : id;
   };
+  // The line is drawn attempt by attempt, in the order they happened; 900 ms however many there are.
+  const segmentMs = Math.round(900 / Math.max(1, points.length - 1));
   const summary = points.map((p) => `${dateOf(p.id)}: ${p.value}`).join('; ');
 
   return (
@@ -42,12 +44,14 @@ export function TrendChart({ points, entries }: { points: TrendPoint[]; entries:
           x2={`${x(i + 1)}%`}
           y1={y(points[i]?.value ?? 0)}
           y2={y(p.value)}
+          pathLength="1"
           className={styles.trend}
+          style={{ animationDelay: `${300 + i * segmentMs}ms`, animationDuration: `${segmentMs}ms` }}
         />
       ))}
       {points.map((p, i) => (
         <g key={p.id}>
-          <circle cx={`${x(i)}%`} cy={y(p.value)} r="5" className={styles.dot} />
+          <circle cx={`${x(i)}%`} cy={y(p.value)} r="6" className={styles.dot} />
           <text x={`${x(i)}%`} y={y(p.value) - 12} textAnchor="middle" className={styles.pointValue}>
             {p.value}
           </text>

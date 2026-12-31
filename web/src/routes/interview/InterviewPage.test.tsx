@@ -116,7 +116,7 @@ describe('Interview room', () => {
     await userEvent.type(await screen.findByLabelText('Your answer'), 'No:  at-least-once ');
     await userEvent.click(screen.getByRole('button', { name: 'Submit answer' }));
     expect(answer).toHaveBeenCalledWith(id, 'q3', { text: 'No:  at-least-once ' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Interview feedback' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Interview feedback' })).toBeInTheDocument());
     expect(stop).toHaveBeenCalled();
     expect(await screen.findByTestId('overall-score', {}, { timeout: 3000 })).toHaveTextContent('64');
   });
@@ -133,7 +133,7 @@ describe('Interview room', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'End interview' }));
     await userEvent.click(screen.getByRole('button', { name: 'Confirm end interview' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Interview feedback' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Interview feedback' })).toBeInTheDocument());
     expect(stop).toHaveBeenCalledWith(id);
     await waitFor(() => expect(evaluate).toHaveBeenCalledWith(id, 'interview'));
     expect(client.state.turns.find((t) => t.id === 'q3')?.skipped).toBe(true);

@@ -3,6 +3,7 @@ import { ApiError } from '../../api/ApiError';
 import { useApi } from '../../api/ApiContext';
 import type { DocResult } from '../../api/types';
 import { ErrorNotice } from '../../components/ErrorNotice';
+import { Table } from '../../components/Table';
 import pitch from '../pitch/Pitch.module.css';
 
 /** True when the text is only a link: the interviewer never opens links, so nothing is sent. */
@@ -11,7 +12,7 @@ export function isOnlyUrl(text: string): boolean {
 }
 
 /** Step 1: the job description, required. A link alone is refused here, before any request. */
-export function JdStep({ sessionId, onSaved }: { sessionId: string; onSaved: (result: DocResult) => void }) {
+export function JdStep({ head, sessionId, onSaved }: { head: ReactNode; sessionId: string; onSaved: (result: DocResult) => void }) {
   const api = useApi();
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -39,17 +40,23 @@ export function JdStep({ sessionId, onSaved }: { sessionId: string; onSaved: (re
   }
 
   return (
-    <div className={pitch.panel}>
-      <h2 id="step-h">Job description</h2>
-      <div className={`card ${pitch.room}`} data-ui="room">
-        <p>Every question comes from this text, your CV and the optional extras. Paste the whole posting.</p>
+    <Table
+      turn="yours"
+      theirs={
+        <>
+          {head}
+          <h2>Job description</h2>
+          <p className="lead">Every question comes from this text, your CV and the optional extras. Paste the whole posting.</p>
+        </>
+      }
+    >
         <div className="field">
           <label className="field__label" htmlFor="jd-text">
             Job description text
           </label>
           <textarea
             id="jd-text"
-            className="textarea"
+            className="textarea textarea--answer"
             value={text}
             onChange={(e) => setText(e.target.value)}
             aria-invalid={problem ? true : undefined}
@@ -72,18 +79,19 @@ export function JdStep({ sessionId, onSaved }: { sessionId: string; onSaved: (re
           </button>
         </div>
         {error ? <ErrorNotice error={error} title="The job description was not saved" /> : null}
-      </div>
-    </div>
+    </Table>
   );
 }
 
 /** Step 2: optional extras (team notes, stack details). Gone once the plan exists; the host answers 409 after q1. */
 export function ExtrasStep({
+  head,
   sessionId,
   onDone,
   onStale,
   notes,
 }: {
+  head: ReactNode;
   sessionId: string;
   notes?: ReactNode;
   onDone: (result: DocResult | null) => void;
@@ -114,19 +122,25 @@ export function ExtrasStep({
   }
 
   return (
-    <div className={pitch.panel}>
-      <h2 id="step-h">Extras</h2>
+    <Table
+      turn="yours"
+      theirs={
+        <>
+          {head}
+          <h2>Extras</h2>
+          <p className="lead">
+            Optional: notes from the recruiter, the team&apos;s stack, a topic you were told to expect. Questions draw on
+            them like on the job description.
+          </p>
+        </>
+      }
+    >
       {notes}
-      <div className={`card ${pitch.room}`} data-ui="room">
-        <p>
-          Optional: notes from the recruiter, the team&apos;s stack, a topic you were told to expect. Questions draw on them
-          like on the job description.
-        </p>
         <div className="field">
           <label className="field__label" htmlFor="extras-text">
             Extras text
           </label>
-          <textarea id="extras-text" className="textarea" value={text} onChange={(e) => setText(e.target.value)} aria-describedby="extras-hint" />
+          <textarea id="extras-text" className="textarea textarea--answer" value={text} onChange={(e) => setText(e.target.value)} aria-describedby="extras-hint" />
           <p className="field__hint" id="extras-hint">
             Accepted only before the first question.
           </p>
@@ -135,13 +149,12 @@ export function ExtrasStep({
           <button type="button" className="btn btn--primary" onClick={() => void save()} disabled={busy || !text.trim()}>
             Save extras and start
           </button>
-          <button type="button" className="btn btn--secondary" onClick={() => onDone(null)} disabled={busy}>
+          <button type="button" className="btn" onClick={() => onDone(null)} disabled={busy}>
             No extras
           </button>
         </div>
         {error ? <ErrorNotice error={error} title="The extras were not saved" /> : null}
-      </div>
-    </div>
+    </Table>
   );
 }
 

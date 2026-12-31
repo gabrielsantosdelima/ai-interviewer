@@ -59,9 +59,8 @@ export function CvSection({ cv, onImported }: { cv: CvView | null; onImported: (
   }
 
   return (
-    <div className={`${styles.split} ${styles.splitWideRight}`}>
-      <div className="card" data-ui="cv-import">
-        <p className="card-title">Import a CV</p>
+    <div className={styles.cv}>
+      <div className={styles.stack}>
         <div
           className={`${styles.drop} ${dragging ? styles.dropActive : ''}`}
           onDragOver={(event) => {
@@ -73,10 +72,10 @@ export function CvSection({ cv, onImported }: { cv: CvView | null; onImported: (
         >
           <p>Drop a PDF, DOCX, TXT or MD file here, up to 20 MB.</p>
           <div className="btn-row">
-            <button type="button" className="btn btn--secondary" onClick={() => fileInput.current?.click()} disabled={busy}>
+            <button type="button" className="btn" onClick={() => fileInput.current?.click()} disabled={busy}>
               Choose a CV file
             </button>
-            <button type="button" className="btn btn--secondary" onClick={openPaste} disabled={busy}>
+            <button type="button" className="btn" onClick={openPaste} disabled={busy}>
               Paste CV text
             </button>
           </div>
@@ -114,7 +113,7 @@ export function CvSection({ cv, onImported }: { cv: CvView | null; onImported: (
               />
             </div>
             <div className="btn-row">
-              <button type="submit" className="btn btn--secondary" disabled={busy}>
+              <button type="submit" className="btn" disabled={busy}>
                 Import pasted text
               </button>
             </div>
@@ -145,13 +144,12 @@ export function CvSection({ cv, onImported }: { cv: CvView | null; onImported: (
         ) : null}
       </div>
 
-      <div className="card" data-ui="cv-text">
-        <p className="card-title">Extracted text</p>
+      <div className={styles.stack}>
+        <h3>Text the interviewer reads</h3>
         {cv ? (
           <>
             <p className="meta">
-              {cv.meta.sourceName} · {cv.meta.format.toUpperCase()} · {cv.meta.pages} {cv.meta.pages === 1 ? 'page' : 'pages'}{' '}
-              · {cv.meta.words} words
+              From {cv.meta.sourceName}: {cv.meta.pages} {cv.meta.pages === 1 ? 'page' : 'pages'}, {cv.meta.words} words
             </p>
             <pre className={styles.preview} tabIndex={0} role="region" aria-label="CV text preview">
               {cv.text}
@@ -165,7 +163,7 @@ export function CvSection({ cv, onImported }: { cv: CvView | null; onImported: (
                 <button type="button" className="btn btn--primary" onClick={() => setConfirmed(true)}>
                   Text looks right
                 </button>
-                <button type="button" className="btn btn--secondary" onClick={openPaste}>
+                <button type="button" className="btn" onClick={openPaste}>
                   Paste it instead
                 </button>
               </div>

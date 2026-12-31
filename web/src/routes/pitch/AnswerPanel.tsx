@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApi } from '../../api/ApiContext';
 import type { AppConfig, Turn, VoiceCapture } from '../../api/types';
 import { ErrorNotice } from '../../components/ErrorNotice';
+import { Table } from '../../components/Table';
+import { Spoken } from '../../components/Voice';
 import { clearDraft, loadDraft, saveDraft } from '../../voice/draft';
 import { clock, idleState, LIMIT_SECONDS, Recorder, type RecorderState, type ReviewNotice } from '../../voice/recording';
 import { speechLang } from '../../voice/speechRecognizer';
 import { speechConsentNotice, voiceUnsupportedNote } from '../../voice/support';
 import { useVoiceEnv } from '../../voice/VoiceContext';
+import { Cadence, type Beat } from './Cadence';
 import { isStale } from './PitchPage';
 import styles from './Pitch.module.css';
 
@@ -38,6 +41,7 @@ function StopGlyph() {
 }
 
 export function AnswerPanel({
+  head,
   sessionId,
   turn,
   config,
@@ -46,6 +50,7 @@ export function AnswerPanel({
   onAnswered,
   onStale,
 }: {
+  head: ReactNode;
   sessionId: string;
   turn: Turn;
   config: AppConfig;
@@ -76,6 +81,8 @@ export function AnswerPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const recorder = useRef<Recorder | null>(null);
+  const [beats, setBeats] = useState<Beat[]>([]);
+  const heard = useRef(0);
 
   useEffect(() => {
     const r = new Recorder(
@@ -83,6 +90,12 @@ export function AnswerPanel({
       (state) => {
         setRec(state);
         if (state.kind === 'review') setText(state.raw);
+        if (state.kind === 'listening') {
+          const words = `${state.finals} ${state.interim}`.split(/\s+/).filter(Boolean).length;
+          const fresh = words - heard.current;
+          heard.current = words;
+          if (fresh > 0) setBeats((all) => [...all, { at: state.elapsed, words: fresh }]);
+        }
       },
     );
     recorder.current = r;
@@ -98,15 +111,21 @@ export function AnswerPanel({
     }
   }, [mode, rec, text, sessionId, turn.id]);
 
+  function startRecorder() {
+    env.speaker?.cancel();
+    heard.current = 0;
+    setBeats([]);
+    setMode({ kind: 'voice' });
+    recorder.current?.start();
+  }
+
   function record() {
     setError(null);
     if (!config.voice.cloudSpeechConsent) {
       setMode({ kind: 'consent' }); // never start() without consent
       return;
     }
-    env.speaker?.cancel();
-    setMode({ kind: 'voice' });
-    recorder.current?.start();
+    startRecorder();
   }
 
   async function allowAndRecord() {
@@ -115,9 +134,7 @@ export function AnswerPanel({
     try {
       const saved = await api.putConfig({ ...config, voice: { ...config.voice, cloudSpeechConsent: true } });
       onConfig(saved);
-      env.speaker?.cancel();
-      setMode({ kind: 'voice' });
-      recorder.current?.start();
+      startRecorder();
     } catch (e) {
       setError(e);
     } finally {
@@ -165,15 +182,16 @@ export function AnswerPanel({
   const reviewing = mode.kind === 'voice' && rec.kind === 'review';
 
   return (
-    <div className={styles.panel}>
-      <h2 id="question-h">
-        Pitch question
-      </h2>
-      <div className={`card ${styles.room}`} data-ui="room">
-        <p className={styles.question} data-testid="question">
-          {turn.question}
-        </p>
-
+    <Table
+      turn={listening ? 'speaking' : 'yours'}
+      theirs={
+        <>
+          {head}
+          <h2 className="visually-hidden">Pitch question</h2>
+          <Spoken text={turn.question} testId="question" />
+        </>
+      }
+    >
         {!env.supported ? <p className="notice">{voiceUnsupportedNote}</p> : null}
         {env.supported && !config.voice.enabled ? (
           <p className="notice">Voice answers are off in Setup, so the pitch is typed.</p>
@@ -181,16 +199,14 @@ export function AnswerPanel({
 
         {mode.kind === 'consent' ? (
           <div className={styles.block} role="group" aria-labelledby="consent-h">
-            <p className="card-title" id="consent-h">
-              Speech service consent
-            </p>
+            <h3 id="consent-h">Speech service consent</h3>
             <p className="notice">{speechConsentNotice}</p>
             <div className="btn-row">
               <button type="button" className="btn btn--primary" onClick={() => void allowAndRecord()} disabled={busy}>
                 <MicGlyph />
                 Allow and record
               </button>
-              <button type="button" className="btn btn--secondary" onClick={typeInstead}>
+              <button type="button" className="btn" onClick={typeInstead}>
                 Type instead
               </button>
             </div>
@@ -204,14 +220,15 @@ export function AnswerPanel({
                 That recording was under 3 seconds, so it was discarded. Record your answer again.
               </p>
             ) : (
-              <p>Up to {clock(LIMIT_SECONDS)} of speech. You can read and edit the text before you submit it.</p>
+              <p className="lead">Up to {clock(LIMIT_SECONDS)} of speech. You can read and edit the text before you submit it.</p>
             )}
+            <Cadence beats={[]} elapsed={0} limit={LIMIT_SECONDS} />
             <div className="btn-row">
               <button type="button" className="btn btn--primary" onClick={record}>
                 <MicGlyph />
                 Start recording
               </button>
-              <button type="button" className="btn btn--secondary" onClick={typeInstead}>
+              <button type="button" className="btn" onClick={typeInstead}>
                 Type instead
               </button>
             </div>
@@ -221,12 +238,13 @@ export function AnswerPanel({
         {listening && rec.kind === 'listening' ? (
           <div className={styles.block}>
             <p className={styles.recLine}>
-              <span className="status status--ok">{rec.stopping ? 'Finishing' : 'Recording'}</span>
               <span className={styles.timer} data-testid="timer">
                 {clock(rec.elapsed)}
               </span>
-              <span className="meta">of {clock(LIMIT_SECONDS)}</span>
+              <span>of {clock(LIMIT_SECONDS)}</span>
+              <span className={`status ${styles.recording}`}>{rec.stopping ? 'Finishing' : 'Recording'}</span>
             </p>
+            <Cadence beats={beats} elapsed={rec.elapsed} limit={LIMIT_SECONDS} />
             {rec.warning ? (
               <p className="notice" role="status">
                 30 seconds left. The recording stops at {clock(LIMIT_SECONDS)}.
@@ -252,7 +270,7 @@ export function AnswerPanel({
                 <StopGlyph />
                 Stop recording
               </button>
-              <button type="button" className="btn btn--secondary" onClick={typeInstead}>
+              <button type="button" className="btn" onClick={typeInstead}>
                 Type instead
               </button>
             </div>
@@ -275,7 +293,7 @@ export function AnswerPanel({
               <button type="button" className="btn btn--primary" onClick={record}>
                 Try again
               </button>
-              <button type="button" className="btn btn--secondary" onClick={typeInstead}>
+              <button type="button" className="btn" onClick={typeInstead}>
                 Type instead
               </button>
             </div>
@@ -296,7 +314,7 @@ export function AnswerPanel({
               </label>
               <textarea
                 id="pitch-answer"
-                className="textarea"
+                className="textarea textarea--answer"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 aria-describedby="pitch-answer-hint"
@@ -309,10 +327,10 @@ export function AnswerPanel({
               <button type="button" className="btn btn--primary" onClick={() => void submit()} disabled={busy}>
                 Submit answer
               </button>
-              <button type="button" className="btn btn--secondary" onClick={record} disabled={busy}>
+              <button type="button" className="btn" onClick={record} disabled={busy}>
                 Record again
               </button>
-              <button type="button" className="btn btn--secondary" onClick={typeInstead} disabled={busy}>
+              <button type="button" className="btn" onClick={typeInstead} disabled={busy}>
                 Type instead
               </button>
             </div>
@@ -327,7 +345,7 @@ export function AnswerPanel({
               </label>
               <textarea
                 id="pitch-answer"
-                className="textarea"
+                className="textarea textarea--answer"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 aria-describedby="pitch-answer-hint"
@@ -341,7 +359,7 @@ export function AnswerPanel({
                 Submit answer
               </button>
               {voiceOn ? (
-                <button type="button" className="btn btn--secondary" onClick={recordInstead} disabled={busy}>
+                <button type="button" className="btn" onClick={recordInstead} disabled={busy}>
                   Record instead
                 </button>
               ) : null}
@@ -350,7 +368,6 @@ export function AnswerPanel({
         ) : null}
 
         {error ? <ErrorNotice error={error} title="The answer was not recorded" /> : null}
-      </div>
-    </div>
+    </Table>
   );
 }

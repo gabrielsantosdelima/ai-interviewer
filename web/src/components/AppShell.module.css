@@ -1,109 +1,161 @@
-.header {
-  position: relative;
-  border-bottom: 1px solid var(--line);
-  background: var(--p-bg);
+/* The interviewer's side of the table. One fixed layer behind the left column and above the right one, so when the edge
+   moves it covers or uncovers the candidate's side instead of cross-fading it. Only transform animates. */
+.pen {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: var(--pen);
+  transform: scaleX(var(--edge));
+  transform-origin: left;
+  transition: transform var(--m-table) var(--ease-table);
+  pointer-events: none;
 }
 
-.bar {
+.header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   justify-content: space-between;
   gap: 0 var(--s-5);
   min-height: var(--nav);
+  padding-inline: var(--gut);
+  pointer-events: none;
+}
+
+.header > * {
+  pointer-events: auto;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  min-height: var(--btn-h);
-  color: var(--p-ink);
-  font-family: var(--font-mono);
-  font-size: 18px;
-  font-weight: 500;
+  min-height: 44px;
+  color: var(--on-pen);
+  font-size: 19px;
+  font-weight: 700;
+  font-stretch: 75%;
   text-decoration: none;
+  white-space: nowrap;
+}
+
+.brand:focus-visible {
+  outline-color: var(--marker);
 }
 
 .nav {
   display: flex;
-  gap: var(--s-6);
+  gap: var(--s-5);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .navLink {
-  position: relative;
   display: inline-flex;
   align-items: center;
-  min-height: var(--btn-h);
-  color: var(--p-muted);
-  font-size: 15px;
+  min-height: 44px;
+  color: var(--ink);
   font-weight: 500;
   text-decoration: none;
-  white-space: nowrap;
-  transition: color var(--m-out) var(--ease);
+  text-underline-offset: 7px;
 }
 
-/* The drawn underline, 4px under the word. */
-.navLink::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 8px;
-  height: 1px;
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: right;
-  transition: transform var(--m-out) var(--ease);
+.navLink:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
 }
 
-.navLink:hover,
-.navLink:focus-visible {
-  color: var(--p-ink);
-  transition-duration: var(--m-in);
-}
-
-.navLink:hover::after,
-.navLink:focus-visible::after {
-  transform: scaleX(1);
-  transform-origin: left;
-  transition-duration: var(--m-in);
-}
-
-/* The current page: a 2px bar under its word. */
 .navLink[aria-current='page'] {
-  color: var(--p-ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
 }
 
-.navLink[aria-current='page']::after {
-  height: 2px;
-  background: var(--p-accent);
-  transform: scaleX(1);
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
 }
 
-@media (max-width: 639px) {
-  .bar {
-    gap: 0 var(--s-3);
-  }
-
-  .brand {
-    font-size: 16px;
-  }
-
-  .nav {
-    gap: var(--s-4);
-  }
-
+.theme {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r);
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
 }
 
-@media (max-width: 359px) {
-  .nav {
-    gap: var(--s-3);
+/* The half that is filled swaps sides with the theme. */
+.theme svg {
+  width: 20px;
+  height: 20px;
+  transition: transform 420ms var(--ease-table);
+}
+
+:global(:root[data-theme='dark']) .theme svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme='light'])) .theme svg {
+    transform: rotate(180deg);
+  }
+}
+
+@media (max-width: 899px) {
+  .theme {
+    color: var(--on-pen);
+  }
+
+  .theme:focus-visible {
+    outline-color: var(--marker);
+  }
+
+  .tools {
+    gap: 0;
+  }
+
+  .pen {
+    display: none;
+  }
+
+  .header {
+    gap: 0 var(--s-2);
+    position: relative;
+    min-height: 60px;
+    background: var(--pen);
   }
 
   .navLink {
-    font-size: 14px;
+    color: var(--on-pen);
+  }
+
+  .navLink:focus-visible {
+    outline-color: var(--marker);
+  }
+
+  .nav {
+    gap: clamp(8px, 3.4vw, 16px);
+  }
+}
+
+/* The narrowest phones: the name on its own line, the navigation under it. */
+@media (max-width: 349px) {
+  .header {
+    flex-wrap: wrap;
+    padding-top: var(--s-2);
+  }
+
+  .tools {
+    flex: 1 0 100%;
+    justify-content: space-between;
   }
 }

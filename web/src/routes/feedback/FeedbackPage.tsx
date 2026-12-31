@@ -3,8 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useApi } from '../../api/ApiContext';
 import type { EvaluationView, HistoryRow, InterviewPlan, ReportView, SessionState, Turn } from '../../api/types';
 import { ErrorNotice } from '../../components/ErrorNotice';
-import { Section } from '../../components/Section';
-import pitch from '../pitch/Pitch.module.css';
+import { RoomHead, Table } from '../../components/Table';
 import { EvaluationPanel } from '../pitch/EvaluationPanel';
 import { FeedbackReport } from './FeedbackReport';
 
@@ -108,70 +107,58 @@ export function FeedbackPage() {
     [api, id, details],
   );
 
-  return (
-    <>
-      <Section labelledBy="feedback-h" head>
-        <h1 id="feedback-h">Interview feedback</h1>
-        <p className="lead">
-          Scores, fixes and the full transcript of attempt <span className={pitch.attempt}>{label ?? id}</span>, from the
-          evaluation the Core accepted.
-        </p>
-        {stage.kind === 'report' || stage.kind === 'evaluate' ? (
+  const head = <RoomHead id="feedback-h" title="Interview feedback" attempt={label ?? id} />;
+
+  switch (stage.kind) {
+    case 'loading':
+      return (
+        <Table turn="theirs" theirs={head}>
+          <p role="status">Loading the attempt…</p>
+        </Table>
+      );
+
+    case 'failed':
+      return (
+        <Table turn="yours" theirs={<>{head}<h2>Feedback not loaded</h2></>}>
+          <ErrorNotice error={stage.error} />
           <div className="btn-row">
-            <a className="btn btn--secondary" href={stage.kind === 'report' ? '#scores-h' : '#eval-h'}>
-              {stage.kind === 'report' ? 'Go to the scores' : 'Go to the evaluation'}
-            </a>
+            <button type="button" className="btn btn--primary" onClick={reload}>
+              Try again
+            </button>
           </div>
-        ) : null}
-      </Section>
+        </Table>
+      );
 
-      {stage.kind === 'report' ? (
-        <FeedbackReport sessionId={id} data={stage.data} />
-      ) : (
-        <Section labelledBy={stage.kind === 'evaluate' ? 'eval-h' : 'state-h'}>
-          {stage.kind === 'loading' ? (
-            <>
-              <h2 id="state-h" className="visually-hidden">
-                Feedback state
-              </h2>
-              <p role="status">Loading the attempt…</p>
-            </>
-          ) : null}
+    case 'not-ready':
+      return (
+        <Table turn="yours" theirs={<>{head}<h2>No interview score</h2></>}>
+          <p>
+            {stage.phase === 'abandoned'
+              ? 'This attempt was abandoned, so it has no feedback.'
+              : 'The feedback opens once the interview has ended.'}
+          </p>
+          <Link
+            to={stage.phase === 'abandoned' ? '/' : `/sessions/${encodeURIComponent(id)}/interview`}
+            className="link link--block"
+          >
+            {stage.phase === 'abandoned' ? 'Go to the attempt' : 'Go to the interview'}
+          </Link>
+        </Table>
+      );
 
-          {stage.kind === 'failed' ? (
-            <>
-              <h2 id="state-h">Feedback not loaded</h2>
-              <ErrorNotice error={stage.error} />
-              <div className="btn-row">
-                <button type="button" className="btn btn--primary" onClick={reload}>
-                  Try again
-                </button>
-              </div>
-            </>
-          ) : null}
+    case 'evaluate':
+      return (
+        <EvaluationPanel
+          head={head}
+          sessionId={id}
+          phase="interview"
+          autoStart={stage.autoStart}
+          onResult={onResult}
+          onLost={reload}
+        />
+      );
 
-          {stage.kind === 'not-ready' ? (
-            <>
-              <h2 id="state-h">No interview score</h2>
-              <p>
-                {stage.phase === 'abandoned'
-                  ? 'This attempt was abandoned, so it has no feedback.'
-                  : 'The feedback opens once the interview has ended.'}
-              </p>
-              <Link
-                to={stage.phase === 'abandoned' ? '/' : `/sessions/${encodeURIComponent(id)}/interview`}
-                className="link link--block"
-              >
-                {stage.phase === 'abandoned' ? 'Go to the attempt' : 'Go to the interview'}
-              </Link>
-            </>
-          ) : null}
-
-          {stage.kind === 'evaluate' ? (
-            <EvaluationPanel sessionId={id} phase="interview" autoStart={stage.autoStart} onResult={onResult} onLost={reload} />
-          ) : null}
-        </Section>
-      )}
-    </>
-  );
+    case 'report':
+      return <FeedbackReport head={head} sessionId={id} data={stage.data} />;
+  }
 }

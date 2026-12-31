@@ -6,6 +6,9 @@ test.beforeEach(async ({ request }) => {
   expect((await request.get('/__e2e/reset')).ok()).toBe(true);
 });
 
+// The attempt screen's setup check may still be on its way when a test ends.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
 test('a refused microphone offers Try again and Type instead, and typing works', async ({ page }) => {
   await installSpeech(page, 'not-allowed');
   await importCv(page);

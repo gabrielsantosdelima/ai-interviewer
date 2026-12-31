@@ -1,133 +1,98 @@
-/* Two cards on the 12-column grid: 5 + 7 from 1024, stacked below. */
-.split {
+.go:global(.btn):not(:hover) {
+  justify-self: start;
+  border-color: var(--on-pen);
+  background: var(--on-pen);
+  color: var(--pen);
+}
+
+.index {
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--s-5);
-  align-items: stretch;
+  gap: var(--s-2);
+  margin: 0;
+  padding-left: 1.4em;
 }
 
-.split > :first-child {
-  grid-column: span 7;
-}
-
-.split > :last-child {
-  grid-column: span 5;
-}
-
-.splitWideRight > :first-child {
-  grid-column: span 5;
-}
-
-.splitWideRight > :last-child {
-  grid-column: span 7;
-}
-
-@media (max-width: 1023px) {
-  .split > :first-child,
-  .split > :last-child {
-    grid-column: 1 / -1;
-  }
-}
-
-/* Cards side by side keep their padding inside: their grounds would meet in the 24px gap. */
-.split > :global(.card) {
-  padding: var(--s-6);
+.stack,
+.cv,
+.paste,
+.form,
+.voice,
+.consent {
   display: grid;
-  gap: var(--s-5);
-  align-content: start;
+  gap: var(--s-4);
   min-width: 0;
 }
 
-/* Checks: one row each, a hairline between. */
+.cv {
+  gap: var(--s-6);
+}
+
+/* One line per check: its name, what was found, the verdict at the right edge. */
 .checks {
   margin: 0;
   padding: 0;
+  border-top: 1px solid var(--line);
   list-style: none;
 }
 
 .check {
   display: grid;
-  gap: var(--s-1);
-  padding: var(--s-4) 0;
+  grid-template-columns: 9.5rem minmax(0, 1fr) auto;
+  gap: var(--s-1) var(--s-4);
+  align-items: baseline;
+  padding: var(--s-3) 0;
   border-bottom: 1px solid var(--line);
 }
 
-.check:first-child {
-  padding-top: 0;
-}
-
-.check:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.checkHead > :global(.status) {
-  margin-left: var(--s-3);
-}
-
 .checkName {
-  font-weight: 500;
+  font-weight: 600;
 }
 
-.checkBody {
-  display: grid;
-  gap: var(--s-1);
-  min-width: 0;
-}
-
+.checkBody,
 .fix {
+  min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.fix code {
-  color: var(--p-accent);
 }
 
 .actions {
   display: grid;
   gap: var(--s-4);
-  margin-top: var(--s-5);
   justify-items: start;
 }
 
-/* CV import. */
 .drop {
   display: grid;
   gap: var(--s-4);
-  padding: var(--s-5);
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--r-md);
-  transition: border-color var(--m-out) var(--ease);
+  padding: var(--s-6) var(--s-5);
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--r);
+  transition: background-color var(--m-quick) linear;
 }
 
 .dropActive {
-  border-color: var(--p-action);
+  border-color: var(--pen-ink);
   border-style: solid;
+  background: var(--sheet);
 }
 
-.paste {
-  display: grid;
-  gap: var(--s-4);
-}
-
-.feedback:empty {
+.feedback:empty,
+.formStatus:empty {
   display: none;
 }
 
 .hits {
   display: grid;
   gap: var(--s-2);
-  margin: var(--s-3) 0 0;
-  padding-left: var(--s-5);
-  overflow-wrap: anywhere;
 }
 
+/* The CV as a sheet of paper on the candidate's side. */
 .preview {
+  max-height: min(60vh, 520px);
   margin: 0;
-  padding: var(--s-4);
+  padding: var(--s-5);
+  overflow: auto;
   border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--p-bg);
+  background: var(--sheet);
   font-size: var(--t-small);
   line-height: 1.6;
   white-space: pre-wrap;
@@ -135,14 +100,12 @@
 }
 
 .confirmed {
-  color: var(--status-ok);
+  color: var(--pen-ink);
+  font-weight: 600;
 }
 
-/* Settings form. */
 .form {
-  display: grid;
   gap: var(--s-5);
-  align-content: start;
 }
 
 .group {
@@ -155,64 +118,45 @@
 }
 
 .group > legend {
+  margin-bottom: var(--s-1);
   padding: 0;
-  margin-bottom: var(--s-2);
 }
 
 .pair {
   display: grid;
-  gap: var(--s-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: var(--s-4);
 }
 
 .issues {
   margin: 0;
-  padding-left: var(--s-7);
-}
-
-.formStatus:empty {
-  display: none;
+  padding-left: var(--s-6);
 }
 
 .voice {
-  display: grid;
-  gap: var(--s-4);
-}
-
-.consent {
-  display: grid;
-  gap: var(--s-3);
-  padding-top: var(--s-4);
+  margin-top: var(--s-5);
+  padding-top: var(--s-5);
   border-top: 1px solid var(--line);
 }
 
-/* On wide screens a long CV scrolls inside its frame; below, the page itself scrolls. */
-@media (min-width: 1280px) {
-  .preview {
-    max-height: min(70vh, 640px);
-    overflow: auto;
-  }
-}
-
-.step {
-  display: grid;
-  gap: var(--s-5);
-  padding-top: var(--s-6);
-  scroll-margin-top: var(--s-5);
-}
-
 .next {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--s-4);
-  justify-items: start;
-  padding-top: var(--s-6);
-}
-
-.split > :global(.card)::before {
-  inset: 0;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--s-6);
+  padding-top: var(--s-5);
+  border-top: 2px solid var(--ink);
 }
 
 @media (max-width: 639px) {
-  .split > :global(.card) {
-    padding: var(--s-5);
+  .check {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .checkBody {
+    grid-row: 2;
+    grid-column: 1 / -1;
   }
 }

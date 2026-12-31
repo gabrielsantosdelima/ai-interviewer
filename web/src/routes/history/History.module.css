@@ -1,9 +1,3 @@
-.empty {
-  display: grid;
-  gap: var(--s-4);
-  justify-items: start;
-}
-
 /* Trend chart. */
 .chart {
   display: block;
@@ -17,29 +11,38 @@
 }
 
 .trend {
-  stroke: var(--p-accent);
-  stroke-width: 2;
-  stroke-linecap: round;
+  stroke: var(--pen-ink);
+  stroke-width: 3;
+  stroke-dasharray: 1 1;
+  animation: draw 200ms linear backwards;
 }
 
 .dot {
-  fill: var(--p-accent);
+  fill: var(--pen-ink);
 }
 
 .tick {
-  fill: var(--p-muted);
-  font-family: var(--font-mono);
+  fill: var(--ink-soft);
   font-size: 13px;
 }
 
 .pointValue {
-  fill: var(--p-ink);
-  font-family: var(--font-mono);
-  font-size: 14px;
-  font-weight: 500;
+  fill: var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
 }
 
 /* Attempts table. */
+.tableBox {
+  container-type: inline-size;
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -65,10 +68,10 @@
 }
 
 .table thead th {
-  color: var(--p-muted);
-  font-size: var(--t-label);
+  color: var(--ink-soft);
+  font-size: var(--t-small);
   font-weight: 500;
-  white-space: nowrap;
+  vertical-align: bottom;
 }
 
 .table tbody th {
@@ -79,6 +82,10 @@
   border-bottom: 0;
 }
 
+.date {
+  white-space: nowrap;
+}
+
 .score {
   display: inline-flex;
   align-items: baseline;
@@ -87,19 +94,17 @@
 }
 
 .value {
-  font-family: var(--font-mono);
-  font-size: 18px;
-  font-weight: 500;
+  font-size: 19px;
+  font-weight: 600;
 }
 
 .delta {
-  color: var(--p-muted);
-  font-family: var(--font-mono);
+  color: var(--ink-soft);
   font-size: var(--t-small);
 }
 
-/* Below 1024 each attempt becomes a block of label and value rows. */
-@media (max-width: 1023px) {
+/* The table answers to its own column, not to the window: below 720px each attempt becomes a block of label and value rows. */
+@container (max-width: 719px) {
   .table thead {
     position: absolute;
     width: 1px;
@@ -142,27 +147,8 @@
   .table tbody th::before,
   .table tbody td::before {
     content: attr(data-label);
-    color: var(--p-muted);
-    font-size: var(--t-label);
+    color: var(--ink-soft);
+    font-size: var(--t-small);
     font-weight: 500;
   }
-}
-
-.block {
-  display: grid;
-  gap: var(--s-5);
-  padding-top: var(--s-6);
-}
-
-.next {
-  display: grid;
-  gap: var(--s-4);
-  justify-items: start;
-  padding-top: var(--s-6);
-}
-
-.trendBlock {
-  display: grid;
-  gap: var(--s-4);
-  padding-top: var(--s-2);
 }

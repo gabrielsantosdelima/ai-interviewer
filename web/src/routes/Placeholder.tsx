@@ -1,13 +1,13 @@
 import { Link } from 'react-router-dom';
-import { Section } from '../components/Section';
+import { Table } from '../components/Table';
 
 export function NotFound() {
   return (
-    <Section labelledBy="page-h" head>
-      <h1 id="page-h">Page not found</h1>
+    <Table turn="opening" theirs={<h1>Page not found</h1>}>
+      <p>There is nothing at this address.</p>
       <Link to="/" className="link link--block">
         Go to the attempt
       </Link>
-    </Section>
+    </Table>
   );
 }

@@ -9,6 +9,7 @@ export default tseslint.config(
   { ignores: ['node_modules', '../src/Interviewer.Web/wwwroot', '.review', '.taste-skill', 'shots', 'test-results', 'playwright-report'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  { files: ['public/*.js'], languageOptions: { globals: globals.browser, sourceType: 'script' } },
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
